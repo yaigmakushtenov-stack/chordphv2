@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useMemo, type CSSProperties, type ReactNode } from "react";
 
-import { transposeChord } from "@/lib/chords/chord-pro";
+import { getChordRowTokens, transposeChord } from "@/lib/chords/chord-pro";
 import { getSectionTitle } from "@/lib/chords/song-sections";
 
-export type SongChartLine = { id: string; text: string };
+export type SongChartLine = { id: string; text: string; sourceText?: string };
 export type SongChartSection = {
   id: string;
   number: number;
@@ -14,7 +14,7 @@ export type SongChartSection = {
   showTitle?: boolean;
 };
 
-type ChordAnchor = { column: number; sourceLength: number; value: string };
+type ChordAnchor = { column: number; sourceLength: number; value: string; isSeparator?: true };
 type ChartRow =
   | { kind: "paired"; id: string; lineIds: string[]; lyricLineId: string; lyrics: string; chords: ChordAnchor[] }
   | { kind: "standalone"; id: string; lineIds: string[]; text: string };
@@ -126,7 +126,8 @@ export function SongChart({
   );
 }
 
-export function parseSongChartSource(source: string): SongChartSection[] {
+export function parseSongChartSource(source: string, originalSource = source): SongChartSection[] {
+  const originalLines = originalSource.split("\n");
   const sections: SongChartSection[] = [];
 
   for (const [index, rawLine] of source.split("\n").entries()) {
@@ -141,7 +142,7 @@ export function parseSongChartSource(source: string): SongChartSection[] {
       sections.push({ id: "section-0", number: 1, title: "Song", showTitle: false, lines: [] });
     }
 
-    sections[sections.length - 1].lines.push({ id: `line-${index}`, text: rawLine });
+    sections[sections.length - 1].lines.push({ id: `line-${index}`, text: rawLine, sourceText: originalLines[index] });
   }
 
   return sections.filter((section) => section.lines.some((line) => line.text.trim()));
@@ -187,10 +188,9 @@ function PairedRow({
         parts.push(chord ? (
           <div
             key={`${tokenIndex}-${characterIndex}`}
-            className="relative inline-block min-w-[1ch] whitespace-pre pt-[1.5em] align-baseline"
-            style={{ minWidth: `${Math.max(1, Array.from(chord.value).length)}ch` }}
+            className="relative inline-block whitespace-pre pt-[1.5em] align-baseline"
           >
-            <ChordAtColumn value={chord.value} offset={0} renderChord={renderChord} />
+            <ChordAtColumn anchor={chord} offset={0} renderChord={renderChord} />
             {"\u00a0"}
           </div>
         ) : <span key={`${tokenIndex}-${characterIndex}`}>{character}</span>);
@@ -201,22 +201,15 @@ function PairedRow({
     const wordChords = row.chords.filter(
       (item) => item.column >= tokenStart && item.column < tokenStart + tokenLength,
     );
-    const chordOverhang = Math.max(
-      0,
-      ...wordChords.map((chord) =>
-        chord.column - tokenStart + Array.from(chord.value).length - tokenLength,
-      ),
-    );
     parts.push(
       <div
         key={tokenIndex}
         className="relative inline-block max-w-full whitespace-normal pt-[1.5em] align-baseline [overflow-wrap:anywhere]"
-        style={chordOverhang ? { paddingRight: `${chordOverhang}ch` } : undefined}
       >
         {wordChords.map((chord) => (
           <ChordAtColumn
             key={`${chord.column}-${chord.value}`}
-            value={chord.value}
+            anchor={chord}
             offset={chord.column - tokenStart}
             renderChord={renderChord}
           />
@@ -230,14 +223,14 @@ function PairedRow({
   return <>{parts}</>;
 }
 
-function ChordAtColumn({ value, offset, renderChord }: {
-  value: string;
+function ChordAtColumn({ anchor, offset, renderChord }: {
+  anchor: ChordAnchor;
   offset: number;
   renderChord: SongChartProps["renderChord"];
 }) {
   return (
     <div className="absolute top-0 z-10 inline-block w-max whitespace-nowrap [&>div]:min-h-0" style={{ left: `${offset}ch` }}>
-      {renderChord(value)}
+      {anchor.isSeparator ? anchor.value : renderChord(anchor.value)}
     </div>
   );
 }
@@ -247,9 +240,26 @@ function StandaloneRow({ row, renderChord, renderWord }: {
   renderChord: SongChartProps["renderChord"];
   renderWord: NonNullable<SongChartProps["renderWord"]>;
 }) {
+  const chords = getChordRowTokens(row.text).filter((token) => !token.isSeparator);
+  if (chords.length) {
+    return (
+      <>
+        {chords.map((chord, index) => {
+          const precedingText = row.text.slice(chords[index - 1]?.end ?? 0, chord.index);
+          return (
+            <Fragment key={chord.index}>
+              {precedingText}
+              <div className="inline-block max-w-full align-baseline">{renderChord(chord.value)}</div>
+            </Fragment>
+          );
+        })}
+        {row.text.slice(chords.at(-1)?.end ?? 0)}
+      </>
+    );
+  }
+
   let wordIndex = 0;
   const parts = row.text.match(/\[[^\]\r\n]+\]|\S+|\s+/gu) ?? [];
-  const chordLine = getChordAnchors(row.text).length > 0;
   const renderedParts: ReactNode[] = [];
 
   for (const [index, part] of parts.entries()) {
@@ -264,10 +274,6 @@ function StandaloneRow({ row, renderChord, renderWord }: {
         : <strong key={index} className="inline-block max-w-full break-all">{value}</strong>);
       continue;
     }
-    if (chordLine && transposeChord(part, 0, "sharps")) {
-      renderedParts.push(<div key={index} className="inline-block max-w-full align-baseline">{renderChord(part)}</div>);
-      continue;
-    }
     renderedParts.push(<span key={index}>{renderWord(part, row.id, wordIndex)}</span>);
     wordIndex += 1;
   }
@@ -279,21 +285,22 @@ function getChartRows(lines: SongChartLine[]): ChartRow[] {
   const rows: ChartRow[] = [];
   const normalizedLines = lines.map((line) => ({
     ...line,
+    chords: getChordAnchors(line.text, line.sourceText),
     text: expandTabs(line.text),
   }));
 
   for (let index = 0; index < normalizedLines.length; index += 1) {
     const line = normalizedLines[index];
     const nextLine = normalizedLines[index + 1];
-    const chords = getChordAnchors(line.text);
+    const { chords } = line;
 
-    if (chords.length && nextLine?.text.trim() && !getChordAnchors(nextLine.text).length && !getSectionTitle(nextLine.text) && !/\[[^\]\r\n]+\]/.test(nextLine.text)) {
+    if (chords.length && nextLine?.text.trim() && !nextLine.chords.length && !getSectionTitle(nextLine.text) && !/\[[^\]\r\n]+\]/.test(nextLine.text)) {
       rows.push({ kind: "paired", id: line.id, lineIds: [line.id, nextLine.id], lyricLineId: nextLine.id, lyrics: nextLine.text, chords });
       index += 1;
       continue;
     }
 
-    const inline = getInlineChordAnchors(line.text);
+    const inline = chords.length ? null : getInlineChordAnchors(line.text);
     if (inline) {
       rows.push({ kind: "paired", id: line.id, lineIds: [line.id], lyricLineId: line.id, lyrics: inline.lyrics, chords: inline.chords });
       continue;
@@ -324,16 +331,14 @@ function getInlineChordAnchors(line: string): { lyrics: string; chords: ChordAnc
   return { lyrics, chords };
 }
 
-function getChordAnchors(line: string): ChordAnchor[] {
-  const matches = [...line.matchAll(/\[([^\]\r\n]+)\]/g)];
-  if (matches.length) {
-    if (line.replace(/\[[^\]\r\n]+\]/g, "").trim() || matches.some((match) => !transposeChord(match[1].trim(), 0, "sharps"))) return [];
-    return matches.map((match) => ({ column: Array.from(line.slice(0, match.index)).length, sourceLength: Array.from(match[0]).length, value: match[1].trim() }));
-  }
-
-  const words = [...line.matchAll(/\S+/g)];
-  if (!words.length || words.some((word) => !transposeChord(word[0], 0, "sharps"))) return [];
-  return words.map((word) => ({ column: Array.from(line.slice(0, word.index)).length, sourceLength: Array.from(word[0]).length, value: word[0] }));
+function getChordAnchors(line: string, originalLine = line): ChordAnchor[] {
+  const originalChords = getChordRowTokens(originalLine);
+  return getChordRowTokens(line).map((chord, index) => ({
+    column: originalChords[index]?.column ?? chord.column,
+    sourceLength: Array.from(chord.value).length,
+    value: chord.value,
+    isSeparator: chord.isSeparator,
+  }));
 }
 
 function expandTabs(line: string): string {

@@ -1,4 +1,4 @@
-import { normalizeChordSymbol } from "@/data/chords";
+import { CHORD_SYMBOL_PATTERN, normalizeChordSymbol } from "@/data/chords/normalize";
 
 export type AccidentalPreference = "sharps" | "flats";
 
@@ -28,37 +28,40 @@ const NOTE_INDEX: Record<string, number> = {
   Cb: 11,
 };
 
-const CHORD_PATTERN = /^([A-G])([#b]?)([^/\s]*)(?:\/([A-G])([#b]?))?$/;
-export type ChordLineFormatResult = {
-  formattedSource: string;
-  convertedChordCount: number;
-  convertedLineCount: number;
-};
+const BRACKETED_CHORD = /\[([^\]\r\n]+)\]/g;
+const DASH_SEPARATOR = /^[-\u2010-\u2014\u2212]+$/u;
 
-export function formatPlainChordLines(source: string): ChordLineFormatResult {
-  let convertedChordCount = 0;
-  let convertedLineCount = 0;
-  const formattedSource = source
-    .split("\n")
-    .map((line) => {
-      if (!isPlainChordLine(line)) {
-        return line;
+type ChordRowToken = { index: number; end: number; column: number; value: string; isSeparator?: true };
+
+export function getChordRowTokens(line: string): ChordRowToken[] {
+  const tokens: ChordRowToken[] = [];
+  let column = 0;
+  for (const match of line.matchAll(/\[([^\]\r\n]+)\]|\|[:|]*|:\||\s+|[^\s|:\[\]]+|./gu)) {
+    const [text, bracketed] = match;
+    if (/^\s+$|^:?\|[:|]*$/.test(text)) {
+      for (const character of text) {
+        column += character === "\t" ? 4 - (column % 4) : 1;
       }
+      continue;
+    }
 
-      convertedLineCount += 1;
+    const end = match.index + text.length;
+    if (DASH_SEPARATOR.test(text)) {
+      tokens.push({ index: match.index, end, column, value: text, isSeparator: true });
+      column += text.length;
+      continue;
+    }
 
-      return line.replace(/\S+/g, (chord) => {
-        convertedChordCount += 1;
-        return `[${removeInvisibleCharacters(chord)}]`;
-      });
-    })
-    .join("\n");
+    const value = (bracketed ?? text).trim().replace(/[\u200B-\u200D\uFEFF]/g, "");
+    if (!bracketed && (line[match.index - 1] === "]" || line[end] === "[")) return [];
+    if (!transposeChord(value, 0, "sharps")) return [];
+    tokens.push({ index: match.index, end, column, value });
+    column += Array.from(value).length;
+  }
 
-  return {
-    formattedSource,
-    convertedChordCount,
-    convertedLineCount,
-  };
+  if (!tokens.some((token) => !token.isSeparator)) return [];
+  if (tokens.length === 1 && /^[a-g]m?$/.test(tokens[0].value) && line.trim() === tokens[0].value) return [];
+  return tokens;
 }
 
 export function transposeChordPro(
@@ -66,10 +69,24 @@ export function transposeChordPro(
   semitones: number,
   preference: AccidentalPreference,
 ): string {
-  return source.replace(/\[([^\]\r\n]+)\]/g, (match, value: string) => {
-    const transposed = transposeChord(value.trim(), semitones, preference);
-    return transposed ? `[${transposed}]` : match;
-  });
+  return source.split("\n").map((line) => {
+    const chords = getChordRowTokens(line).filter((token) => !token.isSeparator);
+    if (!chords.length) {
+      return line.replace(BRACKETED_CHORD, (match, value: string) => {
+        const transposed = transposeChord(value.trim(), semitones, preference);
+        return transposed ? "[" + transposed + "]" : match;
+      });
+    }
+
+    let result = "";
+    let start = 0;
+    for (const chord of chords) {
+      const transposed = transposeChord(chord.value, semitones, preference) ?? chord.value;
+      result += line.slice(start, chord.index) + "[" + transposed + "]";
+      start = chord.end;
+    }
+    return result + line.slice(start);
+  }).join("\n");
 }
 
 export function transposeChord(
@@ -79,7 +96,7 @@ export function transposeChord(
 ): string | null {
   const parsedChord = splitVariationSuffix(chord);
   const normalizedSymbol = normalizeChordSymbol(parsedChord.symbol);
-  const match = normalizedSymbol ? CHORD_PATTERN.exec(normalizedSymbol) : null;
+  const match = normalizedSymbol ? CHORD_SYMBOL_PATTERN.exec(normalizedSymbol) : null;
 
   if (!match) {
     return null;
@@ -114,7 +131,7 @@ export function splitVariationSuffix(chord: string): {
 } {
   const match = /^(.*)\/([1-9]\d*)$/.exec(chord.trim());
 
-  if (!match) {
+  if (!match || (chord.trim().endsWith("6/9") && normalizeChordSymbol(chord))) {
     return {
       symbol: chord,
       variationNumber: null,
@@ -127,23 +144,6 @@ export function splitVariationSuffix(chord: string): {
     variationNumber: Number(match[2]),
     variationSuffix: `/${match[2]}`,
   };
-}
-
-function isPlainChordLine(line: string): boolean {
-  const trimmedLine = line.trim();
-
-  if (!trimmedLine || trimmedLine.includes("[") || trimmedLine.includes("]")) {
-    return false;
-  }
-
-  const tokens = trimmedLine.split(/\s+/);
-  return tokens.every((token) =>
-    Boolean(transposeChord(removeInvisibleCharacters(token), 0, "sharps")),
-  );
-}
-
-function removeInvisibleCharacters(value: string): string {
-  return value.replace(/[\u200B-\u200D\uFEFF]/g, "");
 }
 
 function transposeNote(

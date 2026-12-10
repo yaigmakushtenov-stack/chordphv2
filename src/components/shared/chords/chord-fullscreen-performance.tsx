@@ -20,7 +20,7 @@ import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
 import { SongChart } from "@/components/shared/chords/song-chart";
 import {
   GUITAR_CHORDS,
-  PIANO_CHORDS,
+  findPianoChord,
   UKELELE_CHORDS,
   normalizeChordSymbol,
   type ChordDefinition,
@@ -56,6 +56,7 @@ type ChordSectionLine = {
   globalIndex: number;
   sectionId: string;
   raw: string;
+  sourceText: string;
   lyricText: string;
   normalizedLyric: string;
 };
@@ -258,7 +259,10 @@ export function ChordFullscreenPerformanceView({
     () => transposeChordPro(track.lyricsAndChords, transpose, accidentals),
     [track.lyricsAndChords, transpose, accidentals],
   );
-  const sections = useMemo(() => parseChordSections(source), [source]);
+  const sections = useMemo(
+    () => parseChordSections(source, track.lyricsAndChords),
+    [source, track.lyricsAndChords],
+  );
   const chartSections = useMemo(
     () => sections.map((section) => ({
       id: section.id,
@@ -267,6 +271,7 @@ export function ChordFullscreenPerformanceView({
       lines: section.lines.map((line) => ({
         id: String(line.globalIndex),
         text: line.raw,
+        sourceText: line.sourceText,
       })),
     })),
     [sections],
@@ -1900,7 +1905,7 @@ function SectionNumberBadge({
   );
 }
 
-function parseChordSections(source: string): ChordSection[] {
+function parseChordSections(source: string, originalSource: string): ChordSection[] {
   const sections: ChordSection[] = [];
   let currentSection: ChordSection | null = null;
   let globalLineIndex = 0;
@@ -1918,7 +1923,8 @@ function parseChordSections(source: string): ChordSection[] {
     return section;
   }
 
-  for (const line of source.split("\n")) {
+  const originalLines = originalSource.split("\n");
+  for (const [sourceIndex, line] of source.split("\n").entries()) {
     const sectionTitle = getSectionTitle(line);
 
     if (sectionTitle) {
@@ -1935,6 +1941,7 @@ function parseChordSections(source: string): ChordSection[] {
       globalIndex: globalLineIndex,
       sectionId: currentSection.id,
       raw: line,
+      sourceText: originalLines[sourceIndex],
       lyricText: getLineLyricText(line),
       normalizedLyric: normalizeVoiceText(getLineLyricText(line)),
     });
@@ -2702,20 +2709,6 @@ function getChordPreferenceField(instrument: TrackChordInstrument): 0 | 1 | 2 {
   return instrument === "piano" ? 1 : 2;
 }
 
-function findPianoChord(symbol: string): PianoChordDefinition | null {
-  const candidates = getNormalizedChordCandidates(symbol);
-
-  for (const candidate of candidates) {
-    const chord = PIANO_CHORDS.find((item) => item.symbol === candidate);
-
-    if (chord) {
-      return chord;
-    }
-  }
-
-  return null;
-}
-
 function findUkuleleChord(symbol: string): ChordDefinition | null {
   const candidates = getNormalizedChordCandidates(symbol);
 
@@ -2742,12 +2735,7 @@ function createEmptyGuitarChord(symbol: string): ChordDefinition | null {
     root: parsedChord.root,
     quality: parsedChord.quality,
     bass: parsedChord.bass,
-    variations: [
-      {
-        id: `${symbol.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}-empty`,
-        frets: [0, 0, 0, 0, 0, 0],
-      },
-    ],
+    variations: [],
   };
 }
 
@@ -2787,12 +2775,7 @@ function createEmptyUkuleleChord(symbol: string): ChordDefinition {
     root: parsedChord?.root ?? symbol,
     quality: parsedChord?.quality ?? "",
     ...(parsedChord?.bass ? { bass: parsedChord.bass } : {}),
-    variations: [
-      {
-        id: `${symbol.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}-empty`,
-        frets: [0, 0, 0, 0],
-      },
-    ],
+    variations: [],
   };
 }
 

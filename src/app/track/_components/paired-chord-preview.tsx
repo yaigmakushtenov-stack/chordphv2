@@ -14,10 +14,12 @@ type PairedChordPreviewProps = Pick<
   chords: ReturnType<typeof getUsedGuitarChords>;
   onInstrumentChange: Parameters<typeof TrackChordSection>[0]["onInstrumentChange"];
   source: string;
+  originalSource: string;
 };
 
 export function PairedChordPreview({
   source,
+  originalSource,
   chords,
   chordInstrument,
   onInstrumentChange,
@@ -46,7 +48,7 @@ export function PairedChordPreview({
         />
       ) : null}
       <SongChart
-        sections={parseSongChartSource(source)}
+        sections={parseSongChartSource(source, originalSource)}
         renderChord={(value) => (
           <ChordLine
             line={`[${value}]`}

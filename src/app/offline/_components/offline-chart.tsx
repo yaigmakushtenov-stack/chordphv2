@@ -8,7 +8,7 @@ import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
 import { ChordPopover } from "@/app/track/_components/chord-popover";
 import { TrackAutoScroll } from "@/app/track/_components/track-auto-scroll";
 import { ChartDiagramSelect } from "@/components/shared/chart-playback-toolbar";
-import { GUITAR_CHORDS, PIANO_CHORDS, UKELELE_CHORDS, normalizeChordSymbol } from "@/data/chords";
+import { findPianoChord, GUITAR_CHORDS, UKELELE_CHORDS, normalizeChordSymbol } from "@/data/chords";
 import { splitVariationSuffix, transposeChordPro, type AccidentalPreference } from "@/lib/chords/chord-pro";
 import { getTransposedSetListKey } from "@/lib/setlists/setlist-track-settings";
 import type { OfflineChart as ChartData } from "@/types/offline";
@@ -26,7 +26,7 @@ export function OfflineChart({ chart, playbackAreaRef }: { chart: ChartData; pla
     const parsed = splitVariationSuffix(value);
     const symbol = normalizeChordSymbol(parsed.symbol);
     const definition = (instrument === "ukulele" ? UKELELE_CHORDS : GUITAR_CHORDS).find((chord) => normalizeChordSymbol(chord.symbol) === symbol);
-    const piano = PIANO_CHORDS.find((chord) => normalizeChordSymbol(chord.symbol) === symbol);
+    const piano = instrument === "piano" ? findPianoChord(parsed.symbol) : null;
     const content = instrument === "piano" && piano
       ? <PianoChordCard key={value} chord={piano} compact displaySymbol={parsed.symbol} initialVariationIndex={(parsed.variationNumber ?? 1) - 1} />
       : instrument !== "piano" && definition ? <ChordCard key={value} chord={definition} compact instrumentLabel={instrument} displaySymbol={parsed.symbol} initialVariationIndex={(parsed.variationNumber ?? 1) - 1} /> : null;
@@ -39,7 +39,7 @@ export function OfflineChart({ chart, playbackAreaRef }: { chart: ChartData; pla
     <h2 className="break-words text-2xl font-black">{chart.title}</h2>
     <p className="mt-1 text-[13px] text-[#666] dark:text-[#b4b4bc]">{chart.artistName} · Key {getTransposedSetListKey(chart.key, transpose)}{chart.tempo ? ` · ${chart.tempo} BPM` : ""}{chart.timeSignature ? ` · ${chart.timeSignature}` : ""}</p>
     <p className="mt-1 text-[12px] text-[#666] dark:text-[#b4b4bc]">Tuning {chart.tuning}{chart.capo !== null ? ` · Capo ${chart.capo}` : ""}</p>
-    <div ref={chartRef} className="mt-5">{chart.lyricsAndChords.trim() ? <SongChart lyricsOnly={vocals} sections={parseSongChartSource(source)} fontSize={fontSize} renderChord={renderChord} /> : <p className="text-[13px] text-[#666] dark:text-[#b4b4bc]">No lyrics or chords in this saved song.</p>}</div>
+    <div ref={chartRef} className="mt-5">{chart.lyricsAndChords.trim() ? <SongChart lyricsOnly={vocals} sections={parseSongChartSource(source, chart.lyricsAndChords)} fontSize={fontSize} renderChord={renderChord} /> : <p className="text-[13px] text-[#666] dark:text-[#b4b4bc]">No lyrics or chords in this saved song.</p>}</div>
     {chart.notes ? <section className="mt-6"><h3 className="text-[13px] font-bold">Notes</h3><p className="mt-2 whitespace-pre-wrap break-words text-[13px] text-[#666] dark:text-[#b4b4bc]">{chart.notes}</p></section> : null}
     {chart.lyricsAndChords.trim() ? <TrackAutoScroll chartRef={chartRef} playbackAreaRef={playbackAreaRef} fontSize={fontSize} minFontSize={11} maxFontSize={18} onFontSizeChange={setFontSize}
       accidentals={accidentals} onAccidentalsChange={() => setAccidentals((value) => value === "sharps" ? "flats" : "sharps")}

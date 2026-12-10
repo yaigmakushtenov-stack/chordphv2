@@ -1,3 +1,4 @@
+import { normalizeChordSymbol } from "./normalize";
 import type { PianoChordDefinition } from "./types";
 
 type NoteName =
@@ -87,6 +88,31 @@ const QUALITY_TEMPLATES: PianoQualityTemplate[] = [
 export const PIANO_CHORDS: PianoChordDefinition[] = ROOTS.flatMap((root) =>
   QUALITY_TEMPLATES.map((template) => createPianoChord(root, template)),
 );
+
+export function findPianoChord(symbol: string): PianoChordDefinition | null {
+  const normalized = normalizeChordSymbol(symbol);
+  if (!normalized) return null;
+
+  const bassMatch = /\/([A-G][#b]?)$/.exec(normalized);
+  const baseSymbol = bassMatch ? normalized.slice(0, bassMatch.index) : normalized;
+  const chord = PIANO_CHORDS.find((item) => item.symbol === baseSymbol);
+  if (!chord || !bassMatch) return chord ?? null;
+
+  const bassIndex = NOTE_NAMES.findIndex((note) => note === bassMatch[1]);
+  const baseNotes = chord.variations[0]?.notes;
+  if (bassIndex < 0 || !baseNotes?.length) return null;
+
+  const bass = NOTE_NAMES[bassIndex];
+  const ascendingNotes = [...NOTE_NAMES.slice(bassIndex + 1), ...NOTE_NAMES.slice(0, bassIndex)];
+  const notes = [bass, ...ascendingNotes.filter((note) => baseNotes.includes(note))];
+
+  return {
+    symbol: normalized,
+    root: chord.root,
+    quality: chord.quality,
+    variations: [{ id: `${slugify(normalized)}-bass`, symbol: normalized, label: `Bass ${bass}`, notes }],
+  };
+}
 
 function createPianoChord(
   root: NoteName,

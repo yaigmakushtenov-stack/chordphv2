@@ -25,7 +25,6 @@ import {
   TRACK_TUNINGS,
 } from "@/lib/music/track-options";
 import {
-  formatPlainChordLines,
   transposeChord,
   transposeChordPro,
   type AccidentalPreference,
@@ -134,10 +133,6 @@ export function AnnotationEditor({
         accidentals,
       ),
     [accidentals, annotation.lyricsAndChords, transposeBy],
-  );
-  const chordLineFormatting = useMemo(
-    () => formatPlainChordLines(annotation.lyricsAndChords),
-    [annotation.lyricsAndChords],
   );
   const previewChords = useMemo(() => getUsedGuitarChords(preview), [preview]);
   const displayedKey = details.key
@@ -451,22 +446,6 @@ export function AnnotationEditor({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function formatDetectedChordLines() {
-    if (!chordLineFormatting.convertedLineCount) {
-      return;
-    }
-
-    updateAnnotation(
-      "lyricsAndChords",
-      chordLineFormatting.formattedSource,
-    );
-    showToast({
-      title: "Chord lines formatted",
-      description: `${chordLineFormatting.convertedChordCount} chords across ${chordLineFormatting.convertedLineCount} lines were placed in brackets.`,
-      tone: "success",
-    });
-  }
-
   function publishTrack() {
     const trackId = initialData.trackId;
 
@@ -584,31 +563,11 @@ export function AnnotationEditor({
         {currentStep === 3 ? (
           <>
             <section className="rounded-2xl border border-[#e4e4e4] bg-white p-4 dark:border-[#303034] dark:bg-[#171719]">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-[16px] font-bold">Lyrics and chords</h2>
-                  <p className="mt-1 text-[12px] leading-5 text-[#717171] dark:text-[#a1a1aa]">
-                    Put section names such as <code>[Verse 1]</code>,{" "}
-                    <code>[Chorus]</code>, or <code>[Pre-Chorus]</code> on their own
-                    line. Put bracketed chords on the line above the lyrics.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={!chordLineFormatting.convertedLineCount}
-                    onClick={formatDetectedChordLines}
-                    className="h-8 rounded-full border border-[#ed1746] px-3 text-[11px] font-bold text-[#ed1746] transition hover:bg-[#fff0f3] disabled:cursor-not-allowed disabled:border-[#dedede] disabled:text-[#999] disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:disabled:border-[#3a3a3f] dark:hover:bg-[#35141c]"
-                  >
-                    {chordLineFormatting.convertedLineCount
-                      ? `Format ${chordLineFormatting.convertedLineCount} chord ${chordLineFormatting.convertedLineCount === 1 ? "line" : "lines"}`
-                      : "Format pasted chords"}
-                  </button>
-                  <span className="rounded-full bg-[#fff0f3] px-2 py-1 text-center text-[10px] font-bold text-[#ed1746] dark:bg-[#35141c]">
-                    CHORD FORMAT
-                  </span>
-                </div>
-              </div>
+              <h2 className="text-[16px] font-bold">Lyrics and chords</h2>
+              <p className="mt-1 text-[12px] leading-5 text-[#717171] dark:text-[#a1a1aa]">
+                Paste chords on the line above the lyrics. The preview formats them automatically.
+                Put section names such as <code>[Verse 1]</code> and <code>[Chorus]</code> on their own line.
+              </p>
               <textarea
                 value={annotation.lyricsAndChords}
                 maxLength={100_000}
@@ -616,9 +575,7 @@ export function AnnotationEditor({
                 onChange={(event) =>
                   updateAnnotation("lyricsAndChords", event.target.value)
                 }
-                placeholder={
-                  "[Verse 1]\n[D]\n  You were the Word at the beginning\n         [G]       [Bm]       [A]\nOne With God the Lord Most High"
-                }
+                placeholder={"[Verse 1]\nD      G         Bm\nIn the quiet You are near"}
                 className="mt-4 min-h-[420px] w-full resize-y overflow-auto rounded-xl border border-[#dedede] bg-[#fafafa] p-4 font-mono text-[13px] leading-6 text-[#111] outline-none transition [tab-size:4] focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#f5f5f5]"
               />
             </section>
@@ -663,6 +620,7 @@ export function AnnotationEditor({
             />
             <PairedChordPreview
               source={preview}
+              originalSource={annotation.lyricsAndChords}
               chords={previewChords}
               chordInstrument={chordInstrument}
               onInstrumentChange={setChordInstrument}
@@ -681,6 +639,7 @@ export function AnnotationEditor({
         draftReady={isDraftReady}
         canPublishDirectly={initialData.canPublishDirectly}
         onBack={goToPreviousStep}
+        onCancel={() => router.replace("/annotation")}
         onNext={goToNextStep}
         onCreate={saveAnnotation}
         onPublish={publishTrack}
@@ -1380,6 +1339,7 @@ function CreationNavigation({
   draftReady,
   canPublishDirectly,
   onBack,
+  onCancel,
   onNext,
   onCreate,
   onPublish,
@@ -1390,12 +1350,13 @@ function CreationNavigation({
   draftReady: boolean;
   canPublishDirectly: boolean;
   onBack: () => void;
+  onCancel: () => void;
   onNext: () => void;
   onCreate: () => void;
   onPublish: () => void;
 }) {
   return (
-    <footer className="flex items-center justify-between gap-3 rounded-2xl border border-[#e4e4e4] bg-white p-3 dark:border-[#303034] dark:bg-[#171719]">
+    <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e4e4e4] bg-white p-3 dark:border-[#303034] dark:bg-[#171719]">
       {currentStep > 1 ? (
         <button
           type="button"
@@ -1411,27 +1372,37 @@ function CreationNavigation({
       <p className="hidden text-[11px] text-[#717171] sm:block dark:text-[#a1a1aa]">
         Step {currentStep} of 3
       </p>
-      {currentStep < 3 ? (
-        <button
-          type="button"
-          disabled={!draftReady}
-          onClick={onNext}
-          className="h-10 rounded-full bg-[#ed1746] px-6 text-[12px] font-bold text-white transition hover:bg-[#d90f3b] disabled:cursor-wait disabled:opacity-60"
-        >
-          Next
-        </button>
-      ) : (
-        <div className="flex items-center gap-2">
-          {!isCreateMode && canPublishDirectly ? (
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={onPublish}
-              className="h-10 rounded-full border border-[#ed1746] px-5 text-[12px] font-bold text-[#ed1746] transition hover:bg-[#fff0f3] disabled:cursor-wait disabled:opacity-60 dark:hover:bg-[#35141c]"
-            >
-              Publish
-            </button>
-          ) : null}
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 sm:ml-0">
+        {isCreateMode ? (
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={onCancel}
+            className="h-10 rounded-full border border-[#dedede] px-5 text-[12px] font-bold transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#3a3a3f] dark:hover:border-[#fb7185] dark:hover:text-[#fb7185] dark:focus-visible:outline-[#fb7185]"
+          >
+            Cancel
+          </button>
+        ) : null}
+        {currentStep === 3 && !isCreateMode && canPublishDirectly ? (
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={onPublish}
+            className="h-10 rounded-full border border-[#ed1746] px-5 text-[12px] font-bold text-[#ed1746] transition hover:bg-[#fff0f3] disabled:cursor-wait disabled:opacity-60 dark:hover:bg-[#35141c]"
+          >
+            Publish
+          </button>
+        ) : null}
+        {currentStep < 3 ? (
+          <button
+            type="button"
+            disabled={!draftReady}
+            onClick={onNext}
+            className="h-10 rounded-full bg-[#ed1746] px-6 text-[12px] font-bold text-white transition hover:bg-[#d90f3b] disabled:cursor-wait disabled:opacity-60"
+          >
+            Next
+          </button>
+        ) : (
           <button
             type="button"
             disabled={isPending || !draftReady}
@@ -1446,8 +1417,8 @@ function CreationNavigation({
                 ? "Create track & save chart/tab"
                 : "Save chord chart/tab"}
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </footer>
   );
 }

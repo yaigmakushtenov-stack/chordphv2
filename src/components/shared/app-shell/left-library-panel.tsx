@@ -46,6 +46,7 @@ type MenuIconName =
   | "events"
   | "chords"
   | "offline"
+  | "approvals"
   | "settings";
 
 const AppMenuContext = createContext<AppMenuContextValue | null>(null);
@@ -66,6 +67,12 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/chord-chart", icon: "chords", label: "Chord chart" },
   { href: "/settings", icon: "settings", label: "Settings", requiresAuth: true },
 ];
+
+const APPROVALS_MENU_ITEM: MenuItem = {
+  href: "/admin/chart-approvals",
+  icon: "approvals",
+  label: "Chart approvals",
+};
 
 export function AppMenuProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -250,12 +257,15 @@ function MenuContent({
   disconnected?: boolean;
 }) {
   const pathname = usePathname();
+  const menuItems = onNavigate && user?.role === "Admin"
+    ? [...MENU_ITEMS, APPROVALS_MENU_ITEM]
+    : MENU_ITEMS;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="-mx-1 mt-5 min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-1 py-1">
         <nav aria-label="Main navigation" className="grid gap-2">
-          {MENU_ITEMS.filter((item) => !item.requiresAuth || user !== null || offlineReader).map((item) => {
+          {menuItems.filter((item) => !item.requiresAuth || user !== null || offlineReader).map((item) => {
             const needsInternet = offlineReader && disconnected && !["home", "tracks", "setlists", "offline"].includes(item.icon);
             const href = offlineReader && disconnected
               ? item.icon === "tracks" ? "/offline?kind=chart" : item.icon === "setlists" ? "/offline?kind=setlist" : item.icon === "home" ? "/offline" : item.href
@@ -389,6 +399,16 @@ function SidebarUserMenu({ user }: { user: SidebarUser }) {
             </span>
           </div>
           <div className="mt-3 border-t border-[#e8e8e8] pt-2 dark:border-[#38383c]">
+            {user.role === "Admin" ? (
+              <Link
+                href="/admin/chart-approvals"
+                onClick={() => setIsOpen(false)}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[12px] font-bold text-[#555] transition hover:bg-[#f5f5f5] hover:text-[#111] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:text-[#b4b4bc] dark:hover:bg-[#2b2b2f] dark:hover:text-white"
+              >
+                <MenuIcon name="approvals" />
+                Chart approvals
+              </Link>
+            ) : null}
             <Link
               href="/settings"
               onClick={() => setIsOpen(false)}
@@ -480,6 +500,7 @@ function MenuIcon({ name }: { name: MenuIconName }) {
     bands: <><circle cx="8" cy="8" r="3" /><circle cx="17" cy="9" r="2.5" /><path d="M3 20c.4-4 2-6 5-6s4.6 2 5 6M14 15c3.5-.8 6 .8 7 4" /></>,
     events: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18M8 14h3M13 14h3M8 17h3" /></>,
     chords: <><path d="M5 4v16M10 4v16M15 4v16M20 4v16" /><path d="M5 8h15M5 13h15M5 18h15" /><circle cx="10" cy="8" r="1.5" fill="currentColor" stroke="none" /><circle cx="15" cy="13" r="1.5" fill="currentColor" stroke="none" /></>,
+    approvals: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8 12 3 3 5-6" /></>,
     settings: <><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="2" fill="currentColor" /><circle cx="16" cy="12" r="2" fill="currentColor" /><circle cx="10" cy="18" r="2" fill="currentColor" /></>,
     offline: <><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5" /></>,
   };

@@ -31,7 +31,7 @@ import {
 } from "@/lib/chords/chord-pro";
 import {
   GUITAR_CHORDS,
-  PIANO_CHORDS,
+  findPianoChord,
   UKELELE_CHORDS,
   normalizeChordSymbol,
   type ChordDefinition,
@@ -102,7 +102,10 @@ export function AnnotationViewer({
     [track.lyricsAndChords, transpose, accidentals],
   );
   const usedChords = useMemo(() => getUsedGuitarChords(source), [source]);
-  const chartSections = useMemo(() => parseSongChartSource(source), [source]);
+  const chartSections = useMemo(
+    () => parseSongChartSource(source, track.lyricsAndChords),
+    [source, track.lyricsAndChords],
+  );
   const displayKey =
     transposeChord(track.key, transpose, accidentals) ?? track.key;
 
@@ -419,6 +422,23 @@ export function AnnotationViewer({
             </div>
           </div>
         </div>
+        {track.isOwner && track.reviewFeedback && (
+          (track.reviewFeedback.decision === "rejected" && publicityStatus === "REJECTED") ||
+          (track.reviewFeedback.decision === "corrected" && publicityStatus === "APPROVED")
+        ) ? (
+          <section className="mb-4 grid gap-2 rounded-xl border border-[#e4e4e4] p-4 dark:border-[#303034]" aria-label="Admin review note">
+            <h3 className="text-[14px] font-bold">{track.reviewFeedback.decision === "rejected" ? "Changes requested" : "Corrected and published"}</h3>
+            <p className="whitespace-pre-wrap break-words text-[13px] text-[#555] dark:text-[#c4c4cc]">{track.reviewFeedback.note}</p>
+            {track.reviewFeedback.decision === "rejected" ? (
+              <div className="mt-1 flex flex-wrap items-center gap-3">
+                <Link href={`/track/${track.id}/annotate`} className="rounded-full border border-[#dedede] px-4 py-2 text-[12px] font-bold hover:bg-[#f5f5f5] focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-[#38383c] dark:hover:bg-[#27272a]">Edit chart</Link>
+                <button type="button" onClick={handleReviewSubmission} disabled={isPending} className="rounded-full bg-[#ed1746] px-4 py-2 text-[12px] font-bold text-white hover:bg-[#cf123b] focus-visible:outline-2 focus-visible:outline-[#ed1746] disabled:opacity-55 dark:hover:bg-[#ff315d]">
+                  {isPending ? "Submitting…" : "Resubmit for review"}
+                </button>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
         <div className="border-b border-[#e6e6e6] pb-5 dark:border-[#303034]">
           <div className="min-w-0">
             {setListContext?.isSetListCopy ? (
@@ -429,7 +449,7 @@ export function AnnotationViewer({
                 {track.title}
               </h2>
               <TrackSheetIcon
-                isOwner={track.isOwner}
+                isPublic={track.isPublic}
                 isSetList={Boolean(setListContext)}
               />
             </div>
@@ -688,17 +708,17 @@ function TrackMetadataSeparator() {
 }
 
 function TrackSheetIcon({
-  isOwner,
+  isPublic,
   isSetList,
 }: {
-  isOwner: boolean;
+  isPublic: boolean;
   isSetList: boolean;
 }) {
   const label = isSetList
     ? "Setlist arrangement"
-    : isOwner
-      ? "Personal chord sheet"
-      : "Public chord sheet";
+    : isPublic
+      ? "Public chord sheet"
+      : "Personal chord sheet";
 
   return (
     <span
@@ -709,10 +729,10 @@ function TrackSheetIcon({
     >
       {isSetList ? (
         <SetListSheetIcon />
-      ) : isOwner ? (
-        <PersonalSheetIcon />
-      ) : (
+      ) : isPublic ? (
         <PublicSheetIcon />
+      ) : (
+        <PersonalSheetIcon />
       )}
     </span>
   );
@@ -1784,20 +1804,6 @@ function getChordPreferenceField(instrument: TrackChordInstrument): 0 | 1 | 2 {
   return instrument === "piano" ? 1 : 2;
 }
 
-function findPianoChord(symbol: string): PianoChordDefinition | null {
-  const candidates = getNormalizedChordCandidates(symbol);
-
-  for (const candidate of candidates) {
-    const chord = PIANO_CHORDS.find((item) => item.symbol === candidate);
-
-    if (chord) {
-      return chord;
-    }
-  }
-
-  return null;
-}
-
 function findUkuleleChord(symbol: string): ChordDefinition | null {
   const candidates = getNormalizedChordCandidates(symbol);
 
@@ -1824,12 +1830,7 @@ function createEmptyGuitarChord(symbol: string): ChordDefinition | null {
     root: parsedChord.root,
     quality: parsedChord.quality,
     bass: parsedChord.bass,
-    variations: [
-      {
-        id: `${symbol.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}-empty`,
-        frets: [0, 0, 0, 0, 0, 0],
-      },
-    ],
+    variations: [],
   };
 }
 
@@ -1869,12 +1870,7 @@ function createEmptyUkuleleChord(symbol: string): ChordDefinition {
     root: parsedChord?.root ?? symbol,
     quality: parsedChord?.quality ?? "",
     ...(parsedChord?.bass ? { bass: parsedChord.bass } : {}),
-    variations: [
-      {
-        id: `${symbol.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}-empty`,
-        frets: [0, 0, 0, 0],
-      },
-    ],
+    variations: [],
   };
 }
 

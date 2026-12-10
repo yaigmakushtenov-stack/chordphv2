@@ -4,6 +4,7 @@ type DashboardProps = {
   actions?: ReactNode;
   headerNavigation?: ReactNode;
   headerActions?: ReactNode;
+  toolbar?: ReactNode;
   title: string;
   titleAction?: ReactNode;
   compactTitle?: boolean;
@@ -18,6 +19,7 @@ export function Dashboard({
   actions,
   headerNavigation,
   headerActions,
+  toolbar,
   title,
   titleAction,
   compactTitle = false,
@@ -62,6 +64,11 @@ export function Dashboard({
           </p>
         ) : null}
       </div>
+      {toolbar ? (
+        <div className="shrink-0 border-b border-[#ececec] px-4 py-3 sm:px-6 dark:border-[#29292c]">
+          {toolbar}
+        </div>
+      ) : null}
       <div
         data-dashboard-scroll-container
         className={

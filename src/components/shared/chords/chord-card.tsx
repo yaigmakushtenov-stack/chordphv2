@@ -81,28 +81,35 @@ export function ChordCard({
           : "min-h-[190px] rounded-xl px-4 pb-3 pt-4"
       }`}
     >
-      <div className="overflow-hidden">
-        <div
-          key={variation.id}
-          className={
-            slideDirection === "left"
-              ? "animate-[chord-slide-left_180ms_ease-out]"
-              : slideDirection === "right"
-                ? "animate-[chord-slide-right_180ms_ease-out]"
-                : ""
-          }
-        >
-          <ChordDiagram
-            symbol={displaySymbol ?? chord.symbol}
-            variation={variation}
-            instrumentLabel={instrumentLabel}
-            variationLabel={variationLabel}
-            className={compact ? "mt-2" : ""}
-          />
+      {variation ? (
+        <div className="overflow-hidden">
+          <div
+            key={variation.id}
+            className={
+              slideDirection === "left"
+                ? "animate-[chord-slide-left_180ms_ease-out]"
+                : slideDirection === "right"
+                  ? "animate-[chord-slide-right_180ms_ease-out]"
+                  : ""
+            }
+          >
+            <ChordDiagram
+              symbol={displaySymbol ?? chord.symbol}
+              variation={variation}
+              instrumentLabel={instrumentLabel}
+              variationLabel={variationLabel}
+              className={compact ? "mt-2" : ""}
+            />
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="px-3 py-4 text-center">
+          <p className="text-[14px] font-bold">{displaySymbol ?? chord.symbol}</p>
+          <p className="mt-1 text-[12px] text-[#666] dark:text-[#b4b4bc]">No {instrumentLabel} fingering available</p>
+        </div>
+      )}
 
-      {!viewOnly ? (
+      {variation && !viewOnly ? (
         <div
           className={`flex w-full items-center justify-center border-t border-[#eeeeee] text-[#8a8a8a] transition dark:border-[#29292c] dark:text-[#a1a1aa] ${
             unframed

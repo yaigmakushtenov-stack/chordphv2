@@ -76,6 +76,7 @@ export default async function SetListTrackArrangementPage({
     updatedAt: item.track.updatedAt.toISOString(),
     isOwner: isRootOwner,
     isAuthenticated: true,
+    isPublic: item.track.visibilityStatus === "PUBLIC" && item.track.publicityStatus === "APPROVED",
     publicityStatus: item.track.publicityStatus,
   };
   const quickAddSetLists = await SetListService.listSetListsForQuickAdd(

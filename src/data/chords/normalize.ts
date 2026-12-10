@@ -85,12 +85,28 @@ const QUALITY_EQUIVALENTS: Record<string, string> = {
   aug: "aug",
   augmented: "aug",
   "+": "aug",
+  "-": "m",
+  "o": "dim",
+  "o7": "dim7",
+  "ø": "m7b5",
+  "ø7": "m7b5",
 };
 
-const CHORD_PATTERN = /^([A-Ga-g])([#b]?)([^/\s]*)(?:\/([A-Ga-g])([#b]?))?$/;
+export const CHORD_SYMBOL_PATTERN = /^([A-Ga-g])([#b]?)([^/\s]*(?:\/9[^/\s]*)?)(?:\/([A-Ga-g])([#b]?))?$/;
+const MODIFIER = "(?:(?:add|omit|no)[#b]?(?:2|3|4|5|6|7|9|11|13)|[#b](?:5|9|11|13))";
+const EXTENDED_QUALITY = new RegExp(
+  `^(?:(?:(?:mmaj|maj|min|m|dim|aug|dom|[+\\-])?(?:5|6(?:/9|9)?|7|9|11|13))?(?:sus[24]?|alt)?${MODIFIER}*)$`,
+);
+const PARENTHESIZED_MODIFIERS = new RegExp(`\\((${MODIFIER}(?:,?${MODIFIER})*)\\)$`, "i");
 
 export function normalizeChordSymbol(symbol: string): string | null {
-  const match = CHORD_PATTERN.exec(symbol.trim());
+  const match = CHORD_SYMBOL_PATTERN.exec(symbol.trim()
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replaceAll("♯", "#")
+    .replaceAll("♭", "b")
+    .replaceAll("°", "o")
+    .replaceAll("Δ", "maj")
+    .replaceAll("−", "-"));
 
   if (!match) {
     return null;
@@ -128,9 +144,13 @@ function normalizeNote(note: string): string | null {
 }
 
 function normalizeQuality(quality: string): string | null {
-  return (
-    QUALITY_EQUIVALENTS[quality] ??
-    QUALITY_EQUIVALENTS[quality.toLowerCase()] ??
-    null
-  );
+  if (Object.hasOwn(QUALITY_EQUIVALENTS, quality)) return QUALITY_EQUIVALENTS[quality];
+  const lowercase = quality.toLowerCase();
+  if (Object.hasOwn(QUALITY_EQUIVALENTS, lowercase)) return QUALITY_EQUIVALENTS[lowercase];
+
+  const expanded = quality.replace(PARENTHESIZED_MODIFIERS, (_match, modifiers: string) => modifiers.replaceAll(",", ""))
+    .replace(/^[m-]\((?:maj|M)7\)$/i, "mmaj7")
+    .replace(/^M(?=\d)/, "maj")
+    .toLowerCase();
+  return EXTENDED_QUALITY.test(expanded) ? expanded : null;
 }

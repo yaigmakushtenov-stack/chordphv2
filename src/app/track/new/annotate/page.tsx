@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { Dashboard } from "@/components/shared/dashboard";
 import { AppShell } from "@/components/shared/app-shell";
 import { AnnotationEditor } from "@/app/track/_components/annotation-editor";
-import { BackButton } from "@/components/shared/back-button";
 import { auth } from "@/lib/auth";
 import { TrackService } from "@/services/track-service";
 
@@ -27,7 +26,6 @@ export default async function NewTrackAnnotationPage() {
     <AppShell documentScroll focusMode>
       <Dashboard
         documentScroll
-        headerNavigation={<BackButton fallbackHref="/annotation" />}
         eyebrow="NEW TRACK"
         title="Create a chord chart/tab"
         description="Complete the guided form at your own pace. The track and chord chart/tab are created together only on the final step."

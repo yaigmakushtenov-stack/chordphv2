@@ -22,7 +22,7 @@ import {
 } from "@/components/shared/auto-scroll-speed-controls";
 import {
   GUITAR_CHORDS,
-  PIANO_CHORDS,
+  findPianoChord,
   UKELELE_CHORDS,
   normalizeChordSymbol,
   type ChordDefinition,
@@ -62,6 +62,7 @@ type StageLine = {
   id: string;
   index: number;
   text: string;
+  sourceText: string;
 };
 
 type StageSection = {
@@ -167,6 +168,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
           displayKey,
           sections: parseStageSections({
             source,
+            originalSource: track.lyricsAndChords,
             setListTrackId: track.setListTrackId,
             trackId: track.id,
             trackTitle: track.title,
@@ -1172,20 +1174,6 @@ function findGuitarChord(symbol: string): ChordDefinition | null {
   return null;
 }
 
-function findPianoChord(symbol: string): PianoChordDefinition | null {
-  const candidates = getNormalizedChordCandidates(symbol);
-
-  for (const candidate of candidates) {
-    const chord = PIANO_CHORDS.find((item) => item.symbol === candidate);
-
-    if (chord) {
-      return chord;
-    }
-  }
-
-  return null;
-}
-
 function findUkuleleChord(symbol: string): ChordDefinition | null {
   const candidates = getNormalizedChordCandidates(symbol);
 
@@ -1222,12 +1210,7 @@ function createEmptyGuitarChord(symbol: string): ChordDefinition | null {
     root: parsedChord.root,
     quality: parsedChord.quality,
     ...(parsedChord.bass ? { bass: parsedChord.bass } : {}),
-    variations: [
-      {
-        id: `${symbol.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}-empty`,
-        frets: [0, 0, 0, 0, 0, 0],
-      },
-    ],
+    variations: [],
   };
 }
 
@@ -1257,12 +1240,7 @@ function createEmptyUkuleleChord(symbol: string): ChordDefinition {
     root: parsedChord?.root ?? symbol,
     quality: parsedChord?.quality ?? "",
     ...(parsedChord?.bass ? { bass: parsedChord.bass } : {}),
-    variations: [
-      {
-        id: `${symbol.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}-empty`,
-        frets: [0, 0, 0, 0],
-      },
-    ],
+    variations: [],
   };
 }
 
@@ -1285,11 +1263,13 @@ function parseChordSymbol(symbol: string): {
 }
 
 function parseStageSections({
+  originalSource,
   setListTrackId,
   source,
   trackId,
   trackTitle,
 }: {
+  originalSource: string;
   setListTrackId: string;
   source: string;
   trackId: string;
@@ -1312,7 +1292,8 @@ function parseStageSections({
     return section;
   }
 
-  for (const line of source.split("\n")) {
+  const originalLines = originalSource.split("\n");
+  for (const [sourceIndex, line] of source.split("\n").entries()) {
     const sectionTitle = getSectionTitle(line);
 
     if (sectionTitle) {
@@ -1328,6 +1309,7 @@ function parseStageSections({
       id: `${currentSection.id}-line-${currentSection.lines.length}`,
       index: currentSection.lines.length,
       text: line,
+      sourceText: originalLines[sourceIndex],
     });
   }
 

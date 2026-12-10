@@ -9,7 +9,7 @@ import { ScreenWakeLock } from "@/components/shared/screen-wake-lock";
 import { auth } from "@/lib/auth";
 import { getMediaLinkConfiguration } from "@/services/media-link-service";
 import { SetListService } from "@/services/setlist-service";
-import { TrackService, type AnnotationTrack } from "@/services/track-service";
+import { getChartReviewFeedback, TrackService, type AnnotationTrack } from "@/services/track-service";
 import type { AnnotationViewerData } from "@/types/track";
 
 export const metadata: Metadata = {
@@ -72,6 +72,7 @@ function toViewerData(
   track: AnnotationTrack,
   viewer: { isOwner: boolean; isAuthenticated: boolean },
 ): AnnotationViewerData {
+  const feedback = viewer.isOwner ? getChartReviewFeedback(track.metadata) : null;
   return {
     id: track.id,
     title: track.title,
@@ -84,6 +85,7 @@ function toViewerData(
     tags: track.tags,
     lyricsAndChords: track.annotation?.lyricsAndChords ?? "",
     notes: viewer.isOwner ? (track.annotation?.notes ?? "") : "",
+    ...(feedback ? { reviewFeedback: { decision: feedback.decision, note: feedback.note } } : {}),
     youtubeLink: track.youtubeLink,
     spotifyLink: track.spotifyLink,
     audio: track.musicFile
@@ -95,6 +97,7 @@ function toViewerData(
     updatedAt: track.updatedAt.toISOString(),
     isOwner: viewer.isOwner,
     isAuthenticated: viewer.isAuthenticated,
+    isPublic: track.visibilityStatus === "PUBLIC" && track.publicityStatus === "APPROVED",
     publicityStatus: track.publicityStatus,
   };
 }

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import {
   MusicFileStatus,
   Prisma,
@@ -17,6 +19,7 @@ import {
   type TrackJoinPhrase,
 } from "@/lib/music/track-options";
 import prisma from "@/lib/prisma";
+import { sendChartRejectionEmail, type ChartReviewEmailResult } from "@/services/chart-review-email-service";
 
 export type TemporaryTrackArtist = {
   artistName: string;
@@ -233,7 +236,7 @@ export type CreateTrackWithAnnotationInput = Omit<
 
 export class TrackAnnotationServiceError extends Error {
   constructor(
-    public readonly code: "FORBIDDEN" | "INVALID_INPUT" | "NOT_FOUND",
+    public readonly code: "FORBIDDEN" | "INVALID_INPUT" | "NOT_FOUND" | "CONFLICT",
     message: string,
   ) {
     super(message);
@@ -616,6 +619,161 @@ export async function listArtistNames(): Promise<string[]> {
   return [...uniqueNames.values()];
 }
 
+const pendingReviewWhere = {
+  visibilityStatus: VisibilityStatus.PRIVATE,
+  publicityStatus: PublicityStatus.PENDING,
+  annotation: { isNot: null },
+} satisfies Prisma.TrackWhereInput;
+
+type ChartReviewFeedback = {
+  id: string;
+  decision: "corrected" | "rejected";
+  note: string;
+  emailSent: boolean;
+  title?: string;
+};
+
+export function getChartReviewFeedback(metadata: Prisma.JsonValue): ChartReviewFeedback | null {
+  const feedback: unknown = isRecord(metadata) ? metadata.chartReview : null;
+  if (!isRecord(feedback) || typeof feedback.id !== "string" || typeof feedback.note !== "string" ||
+    (feedback.decision !== "corrected" && feedback.decision !== "rejected")) return null;
+  return {
+    id: feedback.id,
+    decision: feedback.decision,
+    note: feedback.note,
+    emailSent: feedback.emailSent === true,
+    ...(typeof feedback.title === "string" ? { title: feedback.title } : {}),
+  };
+}
+
+type PersonalChartReviewQueue = "pending" | "approved" | "rejected";
+
+const publicApprovalWhere = {
+  visibilityStatus: VisibilityStatus.PUBLIC,
+  publicityStatus: PublicityStatus.APPROVED,
+} satisfies Prisma.TrackWhereInput;
+
+const visibleApprovalNoticeWhere = {
+  ...publicApprovalWhere,
+  OR: [
+    { metadata: { path: ["chartApproval", "dismissed"], equals: false } },
+    {
+      metadata: { path: ["chartApproval"], equals: Prisma.AnyNull },
+      OR: [
+        { owner: { role: UserRole.USER } },
+        { metadata: { path: ["chartReview", "decision"], equals: "corrected" } },
+      ],
+    },
+  ],
+} satisfies Prisma.TrackWhereInput;
+
+function getApprovalNoticeId(metadata: Prisma.JsonValue): string {
+  const notice = isRecord(metadata) ? metadata.chartApproval : null;
+  return isRecord(notice) && typeof notice.id === "string" ? notice.id : "legacy";
+}
+
+export async function listPersonalChartSubmissions(ownerId: string, queue: PersonalChartReviewQueue, offset: number) {
+  const pageSize = 30;
+  const statusFilter = queue === "approved" ? visibleApprovalNoticeWhere : {
+    ...pendingReviewWhere,
+    publicityStatus: queue === "rejected" ? PublicityStatus.REJECTED : PublicityStatus.PENDING,
+  };
+  const tracks = await prisma.track.findMany({
+    where: {
+      ownerId: requireText(ownerId, "ownerId", 255),
+      annotation: { isNot: null },
+      ...statusFilter,
+    },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    skip: offset,
+    take: pageSize + 1,
+    select: { id: true, title: true, artistName: true, metadata: queue !== "pending" },
+  });
+
+  return {
+    items: tracks.slice(0, pageSize).map((track) => {
+      const feedback = queue === "pending" ? null : getChartReviewFeedback(track.metadata);
+      return {
+        id: track.id,
+        title: track.title,
+        artistName: track.artistName,
+        note: (queue === "approved" && feedback?.decision === "corrected") ||
+          (queue === "rejected" && feedback?.decision === "rejected") ? feedback.note : null,
+        noticeId: queue === "approved" ? getApprovalNoticeId(track.metadata) : null,
+      };
+    }),
+    previousOffset: offset >= pageSize ? offset - pageSize : null,
+    nextOffset: tracks.length > pageSize ? offset + pageSize : null,
+  };
+}
+
+export async function dismissChartApprovalNotice(ownerId: string, trackId: string, noticeId: string): Promise<void> {
+  const where = {
+    id: trackId,
+    ownerId,
+    annotation: { isNot: null },
+    ...visibleApprovalNoticeWhere,
+  };
+  const track = await prisma.track.findFirst({ where, select: { metadata: true, updatedAt: true } });
+  if (!track || getApprovalNoticeId(track.metadata) !== noticeId) {
+    throw new TrackAnnotationServiceError("CONFLICT", "This approval notice is no longer current. Refresh your submissions.");
+  }
+
+  const result = await prisma.track.updateMany({
+    where: {
+      ...where,
+      updatedAt: track.updatedAt,
+      AND: [{ metadata: { equals: track.metadata ?? Prisma.JsonNull } }],
+    },
+    data: {
+      updatedAt: track.updatedAt,
+      metadata: { ...toMetadataObject(track.metadata), chartApproval: { id: noticeId, dismissed: true } },
+    },
+  });
+  if (result.count !== 1) throw new TrackAnnotationServiceError("CONFLICT", "This approval notice changed. Refresh your submissions.");
+}
+
+async function canReviewTracks(client: Pick<Prisma.TransactionClient, "betterAuthUser">, userId: string): Promise<boolean> {
+  const user = await client.betterAuthUser.findUnique({ where: { id: userId }, select: { role: true } });
+  return user?.role === UserRole.ADMIN;
+}
+
+export async function getAdminChartReviewQueue(userId: string, offset: number, trackId: string | null, rejected = false) {
+  if (!(await canReviewTracks(prisma, userId))) return null;
+
+  const pageSize = 30;
+  const where = rejected ? { ...pendingReviewWhere, publicityStatus: PublicityStatus.REJECTED } : pendingReviewWhere;
+  const [tracks, selectedTrack] = await Promise.all([
+    trackId ? [] : prisma.track.findMany({
+      where,
+      orderBy: [{ updatedAt: rejected ? "desc" : "asc" }, { id: "asc" }],
+      skip: offset,
+      take: pageSize + 1,
+      select: { id: true, title: true, artistName: true, owner: { select: { name: true } } },
+    }),
+    trackId ? prisma.track.findFirst({
+      where: { id: trackId, ...where },
+      select: {
+        id: true,
+        title: true,
+        artistName: true,
+        key: true,
+        updatedAt: true,
+        metadata: true,
+        owner: { select: { name: true } },
+        annotation: { select: { lyricsAndChords: true, updatedAt: true } },
+      },
+    }) : null,
+  ]);
+
+  return {
+    tracks: tracks.slice(0, pageSize),
+    selectedTrack,
+    previousOffset: offset >= pageSize ? offset - pageSize : null,
+    nextOffset: tracks.length > pageSize ? offset + pageSize : null,
+  };
+}
+
 export async function submitTrackForPublicReview(
   ownerId: string,
   trackId: string,
@@ -760,7 +918,7 @@ export async function saveTrackDetails(
 
     await clearCustomArrangementOverrides(transaction, currentTrack);
 
-    return transaction.track.update({
+    const updatedTrack = await transaction.track.update({
       where: { id: currentTrack.id },
       data: {
         title: values.title,
@@ -788,6 +946,13 @@ export async function saveTrackDetails(
       },
       select: annotationTrackSelect,
     });
+
+    const publicationUpdate = getPublicationUpdateAfterEdit(updatedTrack);
+    return publicationUpdate ? transaction.track.update({
+      where: { id: updatedTrack.id },
+      data: publicationUpdate,
+      select: annotationTrackSelect,
+    }) : updatedTrack;
   });
 }
 
@@ -831,13 +996,10 @@ export async function saveTrackAnnotation(
       select: { id: true },
     });
 
-    const publicationUpdate = getPublicationUpdateAfterEdit(track);
-
-    if (publicationUpdate) {
-      await transaction.track.update({
-        where: { id: track.id },
-        data: publicationUpdate,
-        select: { id: true },
+    if (track.owner.role !== UserRole.ADMIN && track.visibilityStatus !== VisibilityStatus.SETLIST_ONLY) {
+      await transaction.track.updateMany({
+        where: { id: track.id, publicityStatus: PublicityStatus.APPROVED, visibilityStatus: VisibilityStatus.PUBLIC },
+        data: { visibilityStatus: VisibilityStatus.PRIVATE, publicityStatus: PublicityStatus.PENDING },
       });
     }
 
@@ -891,31 +1053,132 @@ export async function publishAdminTrack(
       );
     }
 
-    const temporaryArtists = getTemporaryTrackArtists(track.metadata);
-    const [primaryArtist, additionalArtists] = await Promise.all([
-      findOrCreateArtist(transaction, track.artistName),
-      Promise.all(
-        temporaryArtists.map(async (artist) => ({
-          artistId: (await findOrCreateArtist(transaction, artist.artistName)).id,
-          joinPhrase: artist.joinPhrase,
-        })),
-      ),
-    ]);
-
     return transaction.track.update({
       where: { id: normalizedTrackId },
-      data: {
-        artistId: primaryArtist.id,
-        visibilityStatus: VisibilityStatus.PUBLIC,
-        publicityStatus: PublicityStatus.APPROVED,
-        additionalArtists: {
-          deleteMany: {},
-          create: additionalArtists,
-        },
-      },
+      data: await getTrackPublicationData(transaction, track),
       select: annotationTrackSelect,
     });
   });
+}
+
+type ReviewDecision =
+  | { kind: "approve" }
+  | { kind: "correct"; lyricsAndChords: string; note: string }
+  | { kind: "reject"; note: string };
+
+export async function reviewSubmittedTrack(input: {
+  userId: string;
+  trackId: string;
+  trackUpdatedAt: Date;
+  annotationUpdatedAt: Date;
+  decision: ReviewDecision;
+}): Promise<{ reviewId: string | null }> {
+  const { decision } = input;
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      if (!(await canReviewTracks(transaction, input.userId))) {
+        throw new TrackAnnotationServiceError("FORBIDDEN", "Only admins can review charts.");
+      }
+
+      const where = { id: input.trackId, updatedAt: input.trackUpdatedAt, ...pendingReviewWhere };
+      const track = await transaction.track.findFirst({ where, select: { title: true, artistName: true, metadata: true } });
+      if (!track) throw new TrackAnnotationServiceError("CONFLICT", "This submission changed or was already reviewed. Open it again before continuing.");
+
+      const annotation = await transaction.trackAnnotation.updateMany({
+        where: { trackId: input.trackId, updatedAt: input.annotationUpdatedAt },
+        data: decision.kind === "correct" ? { lyricsAndChords: decision.lyricsAndChords } : { updatedAt: input.annotationUpdatedAt },
+      });
+      if (annotation.count !== 1) throw new TrackAnnotationServiceError("CONFLICT", "This chart changed. Open it again before continuing.");
+
+      const metadata = { ...toMetadataObject(track.metadata) };
+      const reviewId = decision.kind === "approve" ? null : randomUUID();
+      if (decision.kind === "approve") {
+        delete metadata.chartReview;
+      } else {
+        metadata.chartReview = {
+          id: reviewId,
+          decision: decision.kind === "correct" ? "corrected" : "rejected",
+          note: decision.note,
+          ...(decision.kind === "reject" ? { title: track.title } : {}),
+          emailSent: false,
+        };
+      }
+      const publication = decision.kind === "reject"
+        ? { publicityStatus: PublicityStatus.REJECTED }
+        : await getTrackPublicationData(transaction, track);
+      if (decision.kind === "reject") {
+        delete metadata.chartApproval;
+      } else {
+        metadata.chartApproval = { id: reviewId ?? randomUUID(), dismissed: false };
+      }
+
+      await transaction.track.update({
+        where,
+        data: { ...publication, metadata },
+        select: { id: true },
+      });
+      return { reviewId };
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2025", "P2034"].includes(error.code)) {
+      throw new TrackAnnotationServiceError("CONFLICT", "This submission changed or was already reviewed. Open it again before continuing.");
+    }
+    throw error;
+  }
+}
+
+export async function deliverChartRejectionEmail(userId: string, trackId: string, reviewId: string): Promise<ChartReviewEmailResult> {
+  if (!(await canReviewTracks(prisma, userId))) throw new TrackAnnotationServiceError("FORBIDDEN", "Only admins can send review email.");
+
+  const where = { id: trackId, visibilityStatus: VisibilityStatus.PRIVATE, publicityStatus: PublicityStatus.REJECTED };
+  const track = await prisma.track.findFirst({
+    where,
+    select: { title: true, metadata: true, owner: { select: { email: true, emailVerified: true } } },
+  });
+  const feedback = track ? getChartReviewFeedback(track.metadata) : null;
+  if (!track || feedback?.decision !== "rejected" || feedback.id !== reviewId) {
+    throw new TrackAnnotationServiceError("CONFLICT", "This rejection is no longer current.");
+  }
+  if (feedback.emailSent) return "sent";
+  if (!track.owner.emailVerified) return "failed";
+
+  const result = await sendChartRejectionEmail({
+    reviewId, ownerEmail: track.owner.email, title: feedback.title ?? track.title, note: feedback.note, trackId,
+  });
+  if (result !== "sent") return result;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const current = await prisma.track.findFirst({ where, select: { metadata: true, updatedAt: true } });
+    const currentFeedback = current ? getChartReviewFeedback(current.metadata) : null;
+    if (!current || currentFeedback?.id !== reviewId || currentFeedback.emailSent) return "sent";
+    const updated = await prisma.track.updateMany({
+      where: { ...where, updatedAt: current.updatedAt },
+      data: { updatedAt: current.updatedAt, metadata: { ...toMetadataObject(current.metadata), chartReview: { ...currentFeedback, emailSent: true } } },
+    });
+    if (updated.count === 1) return "sent";
+  }
+  return "failed";
+}
+
+async function getTrackPublicationData(
+  transaction: Prisma.TransactionClient,
+  track: { artistName: string; metadata: Prisma.JsonValue },
+): Promise<Prisma.TrackUncheckedUpdateInput> {
+  const temporaryArtists = getTemporaryTrackArtists(track.metadata);
+  const [primaryArtist, additionalArtists] = await Promise.all([
+    findOrCreateArtist(transaction, track.artistName),
+    Promise.all(temporaryArtists.map(async (artist) => ({
+      artistId: (await findOrCreateArtist(transaction, artist.artistName)).id,
+      joinPhrase: artist.joinPhrase,
+    }))),
+  ]);
+
+  return {
+    artistId: primaryArtist.id,
+    visibilityStatus: VisibilityStatus.PUBLIC,
+    publicityStatus: PublicityStatus.APPROVED,
+    additionalArtists: { deleteMany: {}, create: additionalArtists },
+  };
 }
 
 function getPublicationUpdateAfterEdit(track: {
@@ -1185,12 +1448,17 @@ export const TrackService = {
   getCustomArrangementTrack,
   copyPublicTrackToPersonalLibrary,
   createTrackWithAnnotation,
+  getAdminChartReviewQueue,
   getAnnotationTrack,
   getTemporaryTrackArtists,
   getViewableAnnotationTrack,
   listDashboardPublicTracks,
   listPersonalAnnotationTracks,
+  listPersonalChartSubmissions,
+  dismissChartApprovalNotice,
   publishAdminTrack,
+  reviewSubmittedTrack,
+  deliverChartRejectionEmail,
   listArtistNames,
   searchViewableTracks,
   saveTrackAnnotation,

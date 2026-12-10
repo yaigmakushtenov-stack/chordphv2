@@ -31,7 +31,8 @@ export function AnnotationLibrary({ items }: AnnotationLibraryProps) {
 
   return (
     <div className="grid gap-5">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link href="/annotation/submissions" className="inline-flex h-10 w-full items-center justify-center rounded-full border border-[#dedede] px-5 text-[12px] font-bold hover:bg-[#f5f5f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] sm:w-auto dark:border-[#38383c] dark:hover:bg-[#27272a]">My submissions</Link>
         <Link href="/track/new/annotate" className="inline-flex h-10 w-full shrink-0 items-center justify-center rounded-full bg-[#ed1746] px-5 text-[12px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] sm:w-auto">Create a chord chart/tab</Link>
       </div>
 

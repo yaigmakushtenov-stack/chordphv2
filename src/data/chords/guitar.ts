@@ -507,6 +507,21 @@ const CURATED_OPEN_VARIATIONS: Record<string, ChordVariation[]> = {
       barres: [{ fret: 2, fromString: 3, toString: 1, finger: 1 }],
     },
   ],
+  "D/G": [
+    {
+      id: "d-g-open-3x0232",
+      frets: [3, "x", 0, 2, 3, 2],
+      fingers: ["T", null, null, 1, 3, 2],
+    },
+  ],
+  "Dmaj7/G": [
+    {
+      id: "dmaj7-g-open-3x0222",
+      frets: [3, "x", 0, 2, 2, 2],
+      fingers: [2, null, null, 1, 1, 1],
+      barres: [{ fret: 2, fromString: 3, toString: 1, finger: 1 }],
+    },
+  ],
   Dsus2: [
     {
       id: "dsus2-open-xx0230",
@@ -634,6 +649,33 @@ const CURATED_OPEN_VARIATIONS: Record<string, ChordVariation[]> = {
   ],
 };
 
+const FOURTH_BASS_TEMPLATES: QualityTemplate[] = [
+  {
+    quality: "",
+    variations: [
+      {
+        id: "fourth-bass-x35433",
+        sourceRoot: "G",
+        frets: ["x", 3, 5, 4, 3, 3],
+        fingers: [null, 1, 3, 2, 1, 1],
+        barres: [{ fret: 3, fromString: 5, toString: 1, finger: 1 }],
+      },
+    ],
+  },
+  {
+    quality: "maj7",
+    variations: [
+      {
+        id: "fourth-bass-x34433",
+        sourceRoot: "G",
+        frets: ["x", 3, 4, 4, 3, 3],
+        fingers: [null, 1, 2, 3, 1, 1],
+        barres: [{ fret: 3, fromString: 5, toString: 1, finger: 1 }],
+      },
+    ],
+  },
+];
+
 const SLASH_CHORDS: ChordDefinition[] = [
   slashChord("D/F#", "D", "", "F#", [
     {
@@ -678,27 +720,35 @@ export const GUITAR_CHORDS: ChordDefinition[] = [
     QUALITY_TEMPLATES.map((template) => createChord(root, template)),
   ),
   ...SLASH_CHORDS,
+  ...ROOTS.flatMap((root) =>
+    FOURTH_BASS_TEMPLATES.map((template) => createFourthBassChord(root, template)),
+  ),
 ].sort(compareChords);
+
+function createFourthBassChord(root: NoteName, template: QualityTemplate): ChordDefinition {
+  const bass = ROOTS[(NOTE_INDEX[root] + 5) % ROOTS.length];
+  const symbol = `${root}${template.quality}/${bass}`;
+  return slashChord(symbol, root, template.quality, bass, createChordVariations(symbol, root, template));
+}
 
 function createChord(
   root: NoteName,
   template: QualityTemplate,
 ): ChordDefinition {
   const symbol = `${root}${template.quality}`;
-  const curatedVariations = CURATED_OPEN_VARIATIONS[symbol] ?? [];
-  const movableVariations = template.variations.map((variation) =>
-    transposeVariation(symbol, root, variation),
-  );
-
   return {
     symbol,
     root,
     quality: template.quality,
     aliases: template.aliases,
-    variations: sortVariations(
-      uniqueVariations([...curatedVariations, ...movableVariations]),
-    ),
+    variations: createChordVariations(symbol, root, template),
   };
+}
+
+function createChordVariations(symbol: string, root: NoteName, template: QualityTemplate): ChordVariation[] {
+  const curatedVariations = CURATED_OPEN_VARIATIONS[symbol] ?? [];
+  const movableVariations = template.variations.map((variation) => transposeVariation(symbol, root, variation));
+  return sortVariations(uniqueVariations([...curatedVariations, ...movableVariations]));
 }
 
 function transposeVariation(

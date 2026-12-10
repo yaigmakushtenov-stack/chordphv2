@@ -84,12 +84,14 @@ export type AnnotationViewerData = {
   tags: string[];
   lyricsAndChords: string;
   notes: string;
+  reviewFeedback?: { decision: "corrected" | "rejected"; note: string };
   youtubeLink: string | null;
   spotifyLink: string | null;
   audio: { playbackUrl: string; originalFileName: string } | null;
   updatedAt: string;
   isOwner: boolean;
   isAuthenticated: boolean;
+  isPublic: boolean;
   publicityStatus: "PRIVATE" | "PENDING" | "REJECTED" | "APPROVED";
 };
 

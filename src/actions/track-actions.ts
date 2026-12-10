@@ -250,6 +250,8 @@ export async function submitForReview(
 
   try {
     const track = await TrackService.submitTrackForPublicReview(userId, trackId);
+    revalidatePath("/admin/chart-approvals");
+    revalidatePath("/annotation/submissions");
     return actionSuccess({ trackId: track.id });
   } catch (error: unknown) {
     return handleTrackServiceError(error, "Annotation not found.");
@@ -277,6 +279,103 @@ export async function publishAsAdmin(
   }
 }
 
+export async function reviewSubmittedChart(
+  trackId: string,
+  trackRevision: string,
+  annotationRevision: string,
+  input: unknown,
+): Promise<ActionResult<{ email: "sent" | "unconfigured" | "failed" | null }>> {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return actionFailure("UNAUTHENTICATED", "Sign in to review a chart.");
+
+  const trackUpdatedAt = parseReviewRevision(trackRevision);
+  const annotationUpdatedAt = parseReviewRevision(annotationRevision);
+  if (!isTrackId(trackId) || trackId.length > 255 || !trackUpdatedAt || !annotationUpdatedAt) {
+    return actionFailure("VALIDATION_ERROR", "Open the chart again before reviewing.");
+  }
+  const decision = parseChartReviewDecision(input);
+  if (!decision) return actionFailure("VALIDATION_ERROR", "Enter review notes and valid chart text before saving.");
+
+  let reviewId: string | null;
+  try {
+    ({ reviewId } = await TrackService.reviewSubmittedTrack({ userId, trackId, trackUpdatedAt, annotationUpdatedAt, decision }));
+  } catch (error: unknown) {
+    return handleTrackServiceError(error, "Submission not found.");
+  }
+
+  revalidatePath("/admin/chart-approvals");
+  revalidatePath("/annotation");
+  revalidatePath("/annotation/submissions");
+  revalidatePath("/browse");
+  revalidatePath("/");
+  revalidatePath(`/track/${trackId}`);
+  if (decision.kind !== "reject" || !reviewId) return actionSuccess({ email: null });
+
+  try {
+    const email = await TrackService.deliverChartRejectionEmail(userId, trackId, reviewId);
+    revalidatePath("/admin/chart-approvals");
+    return actionSuccess({ email });
+  } catch (error) {
+    if (error instanceof TrackAnnotationServiceError && ["CONFLICT", "FORBIDDEN"].includes(error.code)) {
+      return actionSuccess({ email: "failed" });
+    }
+    throw error;
+  }
+}
+
+export async function retryChartRejectionEmail(
+  trackId: string,
+  reviewId: string,
+): Promise<ActionResult<{ email: "sent" | "unconfigured" | "failed" }>> {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return actionFailure("UNAUTHENTICATED", "Sign in to resend a review email.");
+  if (!isTrackId(trackId) || trackId.length > 255 || typeof reviewId !== "string" || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(reviewId)) {
+    return actionFailure("VALIDATION_ERROR", "Open the rejected chart again before retrying.");
+  }
+
+  try {
+    const email = await TrackService.deliverChartRejectionEmail(userId, trackId, reviewId);
+    revalidatePath("/admin/chart-approvals");
+    return actionSuccess({ email });
+  } catch (error: unknown) {
+    return handleTrackServiceError(error, "Rejection not found.");
+  }
+}
+
+export async function dismissChartApprovalNotice(trackId: string, noticeId: string): Promise<ActionResult<null>> {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return actionFailure("UNAUTHENTICATED", "Sign in to dismiss an approval notice.");
+  if (!isTrackId(trackId) || trackId.length > 255 || typeof noticeId !== "string" ||
+    (noticeId !== "legacy" && !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(noticeId))) {
+    return actionFailure("VALIDATION_ERROR", "Refresh your submissions before dismissing this notice.");
+  }
+
+  try {
+    await TrackService.dismissChartApprovalNotice(userId, trackId, noticeId);
+  } catch (error: unknown) {
+    return handleTrackServiceError(error, "Approval notice not found.");
+  }
+
+  revalidatePath("/annotation/submissions");
+  return actionSuccess(null);
+}
+
+function parseChartReviewDecision(input: unknown): Parameters<typeof TrackService.reviewSubmittedTrack>[0]["decision"] | null {
+  if (!isRecord(input)) return null;
+  if (input.kind === "approve") return { kind: "approve" };
+  const note = typeof input.note === "string" ? input.note.trim() : "";
+  if (!note || note.length > 2000) return null;
+  if (input.kind === "reject") return { kind: "reject", note };
+  if (input.kind !== "correct" || typeof input.lyricsAndChords !== "string" || !input.lyricsAndChords.trim() || input.lyricsAndChords.length > 100_000) return null;
+  return { kind: "correct", lyricsAndChords: input.lyricsAndChords, note };
+}
+
+function parseReviewRevision(value: unknown): Date | null {
+  if (typeof value !== "string" || value.length !== 24) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString() === value ? date : null;
+}
+
 function revalidateCustomArrangement(entry: { id: string; setListId: string } | null): void {
   if (!entry) return;
   revalidatePath(`/setlists/${entry.setListId}`);
@@ -302,8 +401,10 @@ function handleTrackServiceError<T>(
   }
 
   if (error.code === "FORBIDDEN") {
-    return actionFailure("FORBIDDEN", "You cannot publish this track.");
+    return actionFailure("FORBIDDEN", error.message);
   }
+
+  if (error.code === "CONFLICT") return actionFailure("CONFLICT", error.message);
 
   return actionFailure("VALIDATION_ERROR", error.message);
 }
