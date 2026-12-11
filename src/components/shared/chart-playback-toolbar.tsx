@@ -129,19 +129,22 @@ export function ChartTransposeControls({ value, displayKey, originalKey, onChang
   return <div className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold @min-[640px]/playback:*:h-11">
     <div role="group" aria-label="Transpose controls" className={`inline-flex h-11 shrink-0 items-center overflow-hidden rounded-full border ${isDark ? "border-[#343740] bg-[#202023]" : "border-[#d8d3c8] bg-white"}`}>
       <button type="button" disabled={disabled || value <= -12} aria-label="Transpose down one semitone" onClick={() => onChange(value - 1)} className={buttonClass}>−</button>
-      <select aria-label="Choose key or reset transposition" disabled={disabled || currentPitch === null} value={displayKey} onChange={(event) => {
-        if (event.target.value === "reset") { onChange(0); return; }
-        const targetKey = event.target.value;
-        const targetPitch = getChordRootPitch(targetKey);
-        if (targetPitch === null || currentPitch === null) return;
-        const basePitch = ((currentPitch - value) % 12 + 12) % 12;
-        const offset = (targetPitch - basePitch + 12) % 12;
-        onChange(targetPitch === currentPitch ? value : offset > 6 ? offset - 12 : offset, targetKey);
-      }} className={`w-12 self-stretch appearance-none rounded-none px-1 text-center font-bold focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ed1746] ${isDark ? "bg-[#202023] text-[#ff7492]" : "bg-white text-[#c61039]"}`}>
-        {!options.includes(displayKey) ? <option value={displayKey}>{displayKey || "Key"}</option> : null}
-        {options.map((key) => <option key={key} value={key}>{key}</option>)}
-        <option value="reset">Reset to {resetKey || "original key"}</option>
-      </select>
+      <div className={`relative grid w-12 shrink-0 place-items-center self-stretch has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-inset has-[:focus-visible]:outline-[#ed1746] ${isDark ? "text-[#ff7492]" : "text-[#c61039]"}`}>
+        <span aria-hidden="true" className="pointer-events-none">{displayKey || "Key"}</span>
+        <select aria-label="Choose key or reset transposition" disabled={disabled || currentPitch === null} value={displayKey} onChange={(event) => {
+          if (event.target.value === "reset") { onChange(0); return; }
+          const targetKey = event.target.value;
+          const targetPitch = getChordRootPitch(targetKey);
+          if (targetPitch === null || currentPitch === null) return;
+          const basePitch = ((currentPitch - value) % 12 + 12) % 12;
+          const offset = (targetPitch - basePitch + 12) % 12;
+          onChange(targetPitch === currentPitch ? value : offset > 6 ? offset - 12 : offset, targetKey);
+        }} className="absolute inset-0 size-full cursor-pointer text-base opacity-0 disabled:cursor-default">
+          {!options.includes(displayKey) ? <option value={displayKey}>{displayKey || "Key"}</option> : null}
+          {options.map((key) => <option key={key} value={key}>{key}</option>)}
+          <option value="reset">Reset to {resetKey || "original key"}</option>
+        </select>
+      </div>
       <button type="button" disabled={disabled || value >= 12} aria-label="Transpose up one semitone" onClick={() => onChange(value + 1)} className={buttonClass}>+</button>
     </div>
   </div>;
