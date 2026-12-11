@@ -668,12 +668,7 @@ export async function copySetListTrackArrangement(input: {
   );
   const targetSetListId = requireId(input.targetSetListId, "targetSetListId");
 
-  if (sourceSetListId === targetSetListId) {
-    throw new SetListServiceError(
-      "CONFLICT",
-      "This arrangement is already in that setlist.",
-    );
-  }
+  const copyInSameSetList = sourceSetListId === targetSetListId;
 
   await runSerializableTransaction(async (transaction) => {
     const [source, target, targetCount, lastTrack] = await Promise.all([
@@ -719,7 +714,7 @@ export async function copySetListTrackArrangement(input: {
       throw new SetListServiceError("CONFLICT", "This setlist has reached its track limit.");
     }
 
-    const existing = isCustomArrangement ? null : await transaction.setListTrack.findFirst({
+    const existing = isCustomArrangement || copyInSameSetList ? null : await transaction.setListTrack.findFirst({
       where: { setListId: targetSetListId, trackId: source.trackId },
       select: { id: true },
     });
@@ -736,7 +731,7 @@ export async function copySetListTrackArrangement(input: {
         setListId: targetSetListId,
         trackId: source.trackId,
         orderNumber: (lastTrack?.orderNumber ?? 0) + 1,
-        settings: (isCustomArrangement && isJsonObject(source.settings)
+        settings: ((isCustomArrangement || copyInSameSetList) && isJsonObject(source.settings)
           ? source.settings
           : {}) as Prisma.InputJsonObject,
       },
@@ -883,6 +878,7 @@ export async function addTrackToSetList(input: {
   ownerId: string;
   setListId: string;
   trackId: string;
+  addAgain?: boolean;
 }): Promise<void> {
   const ownerId = requireId(input.ownerId, "ownerId");
   const setListId = requireId(input.setListId, "setListId");
@@ -909,7 +905,7 @@ export async function addTrackToSetList(input: {
           },
           select: { id: true },
         }),
-        transaction.setListTrack.findFirst({
+        input.addAgain ? null : transaction.setListTrack.findFirst({
           where: { setListId, trackId },
           select: { id: true },
         }),

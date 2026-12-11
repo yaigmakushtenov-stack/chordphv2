@@ -154,6 +154,7 @@ export async function deleteSetList(
 export async function addTrack(
   setListId: string,
   trackId: string,
+  addAgain = false,
 ): Promise<ActionResult<null>> {
   const userId = await getAuthenticatedUserId();
 
@@ -161,7 +162,7 @@ export async function addTrack(
     return actionFailure("UNAUTHENTICATED", "Sign in to update this setlist.");
   }
 
-  if (!isId(setListId) || !isId(trackId)) {
+  if (!isId(setListId) || !isId(trackId) || typeof addAgain !== "boolean") {
     return actionFailure("VALIDATION_ERROR", "The selected track is invalid.");
   }
 
@@ -170,6 +171,7 @@ export async function addTrack(
       ownerId: userId,
       setListId,
       trackId,
+      addAgain,
     });
     revalidateSetList(setListId);
     return actionSuccess(null);

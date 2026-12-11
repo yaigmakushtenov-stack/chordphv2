@@ -1049,12 +1049,13 @@ function CopyArrangementToSetList({
           description={context.isSetListCopy
             ? "Create an independent custom arrangement in the selected setlist."
             : "Add a reference to this track in the selected setlist."}
-          ariaLabel="Copy arrangement to another setlist"
+          ariaLabel="Copy arrangement to a setlist"
           onClose={() => setIsOpen(false)}
         >
           <div className="max-h-72 divide-y divide-[#ececec] overflow-y-auto dark:divide-[#38383c]">
             {setLists.map((setList) => {
-              const isAdded = addedSetListIds.has(setList.id) || setList.id === context.setListId;
+              const isCurrentSetList = setList.id === context.setListId;
+              const isAdded = !isCurrentSetList && addedSetListIds.has(setList.id);
               const isCurrentPending = pendingSetListId === setList.id;
 
               return (
@@ -1068,7 +1069,7 @@ function CopyArrangementToSetList({
                     onClick={() => handleCopy(setList.id)}
                     className="inline-flex h-8 shrink-0 items-center rounded-full bg-[#ed1746] px-3 text-[10px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:bg-[#e5e5e5] disabled:text-[#777] dark:disabled:bg-[#343438] dark:disabled:text-[#a1a1aa]"
                   >
-                    {isCurrentPending ? "Copying…" : isAdded ? "Already added" : "Copy"}
+                    {isCurrentPending ? "Copying…" : isCurrentSetList ? "Copy here" : isAdded ? "Already added" : "Copy"}
                   </button>
                 </div>
               );
@@ -1090,20 +1091,13 @@ function QuickAddToSetList({
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [pendingSetListId, setPendingSetListId] = useState<string | null>(null);
-  const [addedSetListIds, setAddedSetListIds] = useState(
-    () =>
-      new Set(
-        setLists
-          .filter((setList) => setList.containsTrack)
-          .map((setList) => setList.id),
-      ),
-  );
+  const [addedSetListIds, setAddedSetListIds] = useState(() => new Set<string>());
   const [isPending, startTransition] = useTransition();
 
-  function handleAdd(setListId: string): void {
+  function handleAdd(setListId: string, addAgain: boolean): void {
     setPendingSetListId(setListId);
     startTransition(async () => {
-      const result = await SetListActions.addTrack(setListId, trackId);
+      const result = await SetListActions.addTrack(setListId, trackId, addAgain);
 
       if (!result.ok) {
         showToast({
@@ -1144,7 +1138,7 @@ function QuickAddToSetList({
           {setLists.length ? (
             <div className="max-h-72 divide-y divide-[#ececec] overflow-y-auto dark:divide-[#38383c]">
               {setLists.map((setList) => {
-                const isAdded = addedSetListIds.has(setList.id);
+                const isAdded = setList.containsTrack || addedSetListIds.has(setList.id);
                 const isCurrentPending = pendingSetListId === setList.id;
 
                 return (
@@ -1162,11 +1156,11 @@ function QuickAddToSetList({
                     </span>
                     <button
                       type="button"
-                      disabled={isPending || isAdded}
-                      onClick={() => handleAdd(setList.id)}
+                      disabled={isPending}
+                      onClick={() => handleAdd(setList.id, isAdded)}
                       className="inline-flex h-8 shrink-0 items-center justify-center rounded-full bg-[#ed1746] px-3 text-[10px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:bg-[#e5e5e5] disabled:text-[#777] dark:disabled:bg-[#343438] dark:disabled:text-[#a1a1aa]"
                     >
-                      {isCurrentPending ? "Adding…" : isAdded ? "Added" : "Add"}
+                      {isCurrentPending ? "Adding…" : isAdded ? "Add again" : "Add"}
                     </button>
                   </div>
                 );

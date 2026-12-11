@@ -36,14 +36,7 @@ export function TrackBrowser({
   const [activeFilter, setActiveFilter] = useState<TrackFilter>("all");
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
-  const [addedTrackIds, setAddedTrackIds] = useState(
-    () =>
-      new Set(
-        tracks
-          .filter((track) => track.isInSetList)
-          .map((track) => track.id),
-      ),
-  );
+  const [addedTrackIds, setAddedTrackIds] = useState(() => new Set<string>());
   const [pendingTrackId, setPendingTrackId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const suggestions = useMemo(
@@ -94,14 +87,14 @@ export function TrackBrowser({
     };
   }, [isSuggestionsOpen]);
 
-  function handleAdd(trackId: string): void {
+  function handleAdd(trackId: string, addAgain: boolean): void {
     if (!setList) {
       return;
     }
 
     setPendingTrackId(trackId);
     startTransition(async () => {
-      const result = await SetListActions.addTrack(setList.id, trackId);
+      const result = await SetListActions.addTrack(setList.id, trackId, addAgain);
 
       if (!result.ok) {
         showToast({
@@ -260,7 +253,7 @@ export function TrackBrowser({
         {visibleTracks.length ? (
           <div>
             {visibleTracks.map((track) => {
-              const isAdded = addedTrackIds.has(track.id);
+              const isAdded = track.isInSetList || addedTrackIds.has(track.id);
               const isCurrentPending = pendingTrackId === track.id;
 
               return (
@@ -305,17 +298,12 @@ export function TrackBrowser({
                   {setList ? (
                     <button
                       type="button"
-                      disabled={isPending || isAdded}
-                      onClick={() => handleAdd(track.id)}
-                      aria-label={
-                        isAdded
-                          ? `${track.title} is already in this setlist`
-                          : `Add ${track.title} to setlist`
-                      }
-                      title={isAdded ? "Already added" : "Add to setlist"}
-                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-[#b8b8b8] text-[#555] transition hover:scale-105 hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#e9e9e9] disabled:text-[#777] dark:border-[#626269] dark:text-[#d4d4d8] dark:disabled:bg-[#29292d] dark:disabled:text-[#a1a1aa]"
+                      disabled={isPending}
+                      onClick={() => handleAdd(track.id, isAdded)}
+                      aria-label={isAdded ? `Add ${track.title} again` : `Add ${track.title} to setlist`}
+                      className="inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-[#b8b8b8] px-3 text-[12px] font-bold text-[#555] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#e9e9e9] disabled:text-[#777] dark:border-[#626269] dark:text-[#d4d4d8] dark:disabled:bg-[#29292d] dark:disabled:text-[#a1a1aa]"
                     >
-                      <AddStatusIcon pending={isCurrentPending} added={isAdded} />
+                      {isCurrentPending ? "Adding…" : isAdded ? "Add again" : "Add"}
                     </button>
                   ) : null}
                 </article>
@@ -445,7 +433,6 @@ function SmallTrackIcon() {
     </span>
   );
 }
-
 function getTrackSuggestions(
   tracks: TrackBrowseItemData[],
   query: string,
@@ -512,44 +499,5 @@ function TrackIcon() {
         <path d="M17 4a1 1 0 0 0-1.2-.98l-7 1.4A1 1 0 0 0 8 5.4v8.28A3.4 3.4 0 0 0 6.5 13.3C4.57 13.3 3 14.58 3 16.15S4.57 19 6.5 19 10 17.73 10 16.15V9l5-1v4.68a3.4 3.4 0 0 0-1.5-.38c-1.93 0-3.5 1.28-3.5 2.85S11.57 18 13.5 18s3.5-1.27 3.5-2.85V4Z" />
       </svg>
     </span>
-  );
-}
-
-function AddStatusIcon({ pending, added }: { pending: boolean; added: boolean }) {
-  if (pending) {
-    return (
-      <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-    );
-  }
-
-  if (added) {
-    return (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        fill="none"
-        className="size-4"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="m5 12 4 4L19 6" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      className="size-4"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
   );
 }

@@ -276,10 +276,11 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
 
   const applyViewportState = useCallback(
     (
-      position: StageRuntimePosition | null,
+      incomingPosition: StageRuntimePosition | null,
       nextScrollSpeed: number,
       sentAt: number,
     ) => {
+      const position = normalizeStagePosition(incomingPosition);
       const nextState = createStageRuntimeState({
         accidentals,
         displayMode: stageDisplayMode,
@@ -1280,7 +1281,7 @@ function parseStageSections({
 
   function startSection(title: string): StageSection {
     const section = {
-      id: `${trackId}-${createSectionSlug(title)}-${sections.length}`,
+      id: `${setListTrackId}-${createSectionSlug(title)}-${sections.length}`,
       trackId,
       setListTrackId,
       trackTitle,
@@ -1358,6 +1359,17 @@ function getStageAppearance(
     ...base,
     chordClassName: isDark ? "text-[#d4d4d8]" : "text-[#3f3f46]",
   };
+}
+
+function normalizeStagePosition(position: StageRuntimePosition | null): StageRuntimePosition | null {
+  if (!position || position.trackId === position.setListTrackId ||
+      !position.sectionId.startsWith(`${position.trackId}-`)) return position;
+
+  const sectionId = position.setListTrackId + position.sectionId.slice(position.trackId.length);
+  const lineId = position.lineId?.startsWith(`${position.sectionId}-`)
+    ? sectionId + position.lineId.slice(position.sectionId.length)
+    : position.lineId;
+  return { ...position, sectionId, lineId };
 }
 
 function scrollToStagePosition(
