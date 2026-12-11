@@ -2,6 +2,17 @@ import { CHORD_SYMBOL_PATTERN, normalizeChordSymbol } from "@/data/chords/normal
 
 export type AccidentalPreference = "sharps" | "flats";
 
+export function getKeyAccidentals(key: string): AccidentalPreference {
+  return /^(?:[A-G][b♭]|F$)/.test(key) ? "flats" : "sharps";
+}
+
+export function getChartKey(originalKey: string, semitones: number): string {
+  if (semitones % 12 === 0) return originalKey;
+  const preference = /[♯#]/.test(originalKey) ? "sharps" : "flats";
+  const transposed = transposeChord(originalKey, semitones, preference);
+  return transposed ?? originalKey;
+}
+
 const SHARP_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const FLAT_NOTES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
 const NOTE_INDEX: Record<string, number> = {
@@ -30,6 +41,20 @@ const NOTE_INDEX: Record<string, number> = {
 
 const BRACKETED_CHORD = /\[([^\]\r\n]+)\]/g;
 const DASH_SEPARATOR = /^[-\u2010-\u2014\u2212]+$/u;
+
+export function getChordRootPitch(chord: string): number | null {
+  const symbol = normalizeChordSymbol(splitVariationSuffix(chord).symbol);
+  const match = symbol && CHORD_SYMBOL_PATTERN.exec(symbol);
+  return match ? (NOTE_INDEX[match[1] + match[2]] ?? null) : null;
+}
+
+export function getCapoFret(soundingKey: string, shape: string): number | null {
+  const soundingPitch = getChordRootPitch(soundingKey);
+  const shapePitch = getChordRootPitch(shape);
+  return soundingPitch === null || shapePitch === null
+    ? null
+    : (soundingPitch - shapePitch + 12) % 12;
+}
 
 type ChordRowToken = { index: number; end: number; column: number; value: string; isSeparator?: true };
 

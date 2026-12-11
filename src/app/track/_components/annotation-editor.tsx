@@ -25,7 +25,8 @@ import {
   TRACK_TUNINGS,
 } from "@/lib/music/track-options";
 import {
-  transposeChord,
+  getChartKey,
+  getKeyAccidentals,
   transposeChordPro,
   type AccidentalPreference,
 } from "@/lib/chords/chord-pro";
@@ -113,8 +114,9 @@ export function AnnotationEditor({
     initialData.detailsUpdatedAt,
   );
   const [transposeBy, setTransposeBy] = useState(0);
-  const [accidentals, setAccidentals] =
-    useState<AccidentalPreference>("sharps");
+  const [accidentalOverride, setAccidentals] = useState<AccidentalPreference | null>(null);
+  const displayedKey = details.key ? getChartKey(details.key, transposeBy) : null;
+  const accidentals = accidentalOverride ?? getKeyAccidentals(displayedKey ?? "");
   const [chordInstrument, setChordInstrument] =
     useState<Parameters<typeof TrackChordSection>[0]["instrument"]>("guitar");
   const [trackPreference, setTrackPreference] = useState<TrackPreference>({
@@ -135,9 +137,6 @@ export function AnnotationEditor({
     [accidentals, annotation.lyricsAndChords, transposeBy],
   );
   const previewChords = useMemo(() => getUsedGuitarChords(preview), [preview]);
-  const displayedKey = details.key
-    ? transposeChord(details.key, transposeBy, accidentals)
-    : null;
 
   useEffect(() => {
     if (!pendingAudio) return;

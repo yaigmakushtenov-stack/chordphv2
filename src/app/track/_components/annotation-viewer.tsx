@@ -12,6 +12,7 @@ import { DeleteChordChartDialog } from "@/app/track/_components/delete-chord-cha
 import { useMediaLinkPreferences } from "@/lib/client/use-media-link-preferences";
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { TrackAutoScroll } from "@/app/track/_components/track-auto-scroll";
+import { CapoShapeOptions } from "@/app/track/_components/capo-shape-options";
 import { ChartDiagramSelect } from "@/components/shared/chart-playback-toolbar";
 import { ChordPopover } from "@/app/track/_components/chord-popover";
 import { BackButton } from "@/components/shared/back-button";
@@ -24,6 +25,9 @@ import { PracticeAudioPlayer } from "@/components/shared/practice-audio-player";
 import { showToast } from "@/components/shared/toast";
 
 import {
+  getChartKey,
+  getChordRootPitch,
+  getKeyAccidentals,
   splitVariationSuffix,
   transposeChord,
   transposeChordPro,
@@ -81,9 +85,9 @@ export function AnnotationViewer({
     track.publicityStatus,
   );
   const [isPending, startTransition] = useTransition();
-  const [accidentals, setAccidentals] = useState<AccidentalPreference>(
-    setListContext && track.key.includes("b") ? "flats" : "sharps",
-  );
+  const [accidentalOverride, setAccidentals] = useState<AccidentalPreference | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string>();
+  const [capoFret, setCapoFret] = useState(0);
   const [chordInstrument, setChordInstrument] =
     useState<TrackChordInstrument>("guitar");
   const [chartFontSize, setChartFontSize] = useState(13);
@@ -97,18 +101,20 @@ export function AnnotationViewer({
   const [trackPreference, setTrackPreference] = useState<TrackPreference>({
     c: {},
   });
+  const displayKey = selectedKey ?? getChartKey(track.key, transpose);
+  const canChooseCapo = chordInstrument === "guitar" && !vocals && getChordRootPitch(displayKey) !== null;
+  const activeCapoFret = canChooseCapo ? capoFret : 0;
+  const shapeKey = activeCapoFret ? transposeChord(displayKey, -activeCapoFret, "flats") : null;
+  const accidentals = accidentalOverride ?? getKeyAccidentals(shapeKey ?? displayKey);
   const source = useMemo(
-    () => transposeChordPro(track.lyricsAndChords, transpose, accidentals),
-    [track.lyricsAndChords, transpose, accidentals],
+    () => transposeChordPro(track.lyricsAndChords, transpose - activeCapoFret, accidentals),
+    [track.lyricsAndChords, transpose, activeCapoFret, accidentals],
   );
   const usedChords = useMemo(() => getUsedGuitarChords(source), [source]);
   const chartSections = useMemo(
     () => parseSongChartSource(source, track.lyricsAndChords),
     [source, track.lyricsAndChords],
   );
-  const displayKey =
-    transposeChord(track.key, transpose, accidentals) ?? track.key;
-
   useEffect(() => {
     if (!isOptionsOpen) {
       return;
@@ -138,13 +144,17 @@ export function AnnotationViewer({
     };
   }, [isOptionsOpen]);
 
-  function handleTransposeChange(nextTranspose: number): void {
-    if (isPending || nextTranspose === transpose) {
-      return;
+  function handleTransposeChange(nextTranspose: number, nextKey?: string): void {
+    if (isPending) return;
+
+    function applyTranspose(): void {
+      setTranspose(nextTranspose);
+      setSelectedKey(nextKey);
+      setAccidentals(null);
     }
 
-    if (!setListContext) {
-      setTranspose(nextTranspose);
+    if (!setListContext || nextTranspose === transpose) {
+      applyTranspose();
       return;
     }
 
@@ -164,7 +174,7 @@ export function AnnotationViewer({
         return;
       }
 
-      setTranspose(nextTranspose);
+      applyTranspose();
     });
   }
 
@@ -180,7 +190,11 @@ export function AnnotationViewer({
       }
       setIsArrangementDialogOpen(false);
       showToast({ title: reset ? "Reset to original" : "Custom arrangement created", tone: "success" });
-      if (reset) setTranspose(0);
+      if (reset) {
+        setTranspose(0);
+        setSelectedKey(undefined);
+        setAccidentals(null);
+      }
       router.refresh();
     });
   }
@@ -280,10 +294,16 @@ export function AnnotationViewer({
       ) : null}
       {source.trim() ? <TrackAutoScroll songNavigation={songNavigation} key={track.id} chartRef={chartRef} playbackAreaRef={playbackAreaRef}
         fontSize={chartFontSize} minFontSize={MIN_CHART_FONT_SIZE} maxFontSize={MAX_CHART_FONT_SIZE} onFontSizeChange={setChartFontSize}
-        accidentals={accidentals} onAccidentalsChange={() => setAccidentals((value) => value === "sharps" ? "flats" : "sharps")}
-        transpose={transpose} displayKey={displayKey} onTransposeChange={handleTransposeChange} transposeDisabled={isPending}
+        accidentals={accidentals} onAccidentalsChange={() => setAccidentals(accidentals === "sharps" ? "flats" : "sharps")}
+        transpose={transpose} originalKey={track.key} displayKey={displayKey} onTransposeChange={handleTransposeChange} transposeDisabled={isPending}
         vocals={vocals} onVocalsChange={setVocals}
         instrumentOptions={<ChartDiagramSelect value={chordInstrument} onChange={setChordInstrument} />}
+        options={canChooseCapo ? (close) => (
+          <CapoShapeOptions soundingKey={displayKey} fret={activeCapoFret} onSelect={(fret) => {
+            setCapoFret(fret);
+            close();
+          }} />
+        ) : undefined}
       /> : null}
       <section ref={playbackAreaRef} className="min-w-0 p-3 pb-40 sm:p-6 sm:pb-40 xl:min-h-0 xl:overscroll-contain xl:overflow-y-auto">
         <div className="mb-4 flex items-center justify-between gap-3">
@@ -461,6 +481,14 @@ export function AnnotationViewer({
               <span className="font-black text-[#444] dark:text-[#d4d4d8]">
                 Key {displayKey}
               </span>
+              {shapeKey ? (
+                <>
+                  <TrackMetadataSeparator />
+                  <span role="status" className="font-bold text-[#666] dark:text-[#b4b4bc]">
+                    Capo {activeCapoFret} · {transposeChord(displayKey, -activeCapoFret, accidentals)} shapes
+                  </span>
+                </>
+              ) : null}
               {track.tempo !== null ? (
                 <>
                   <TrackMetadataSeparator />

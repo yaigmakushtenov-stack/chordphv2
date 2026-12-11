@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AutoScrollSpeedControls } from "@/components/shared/auto-scroll-speed-controls";
-import { transposeChord, type AccidentalPreference } from "@/lib/chords/chord-pro";
+import { getChordRootPitch, transposeChord, type AccidentalPreference } from "@/lib/chords/chord-pro";
+import { MUSICAL_KEYS } from "@/lib/music/track-options";
 
 export function ChartPlaybackDock({ areaRef, dockRef, children }: { areaRef: RefObject<HTMLElement | null>; dockRef?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const [bounds, setBounds] = useState<{ left: number; width: number } | null>(null);
@@ -114,28 +115,32 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
   </div>;
 }
 
-export function ChartTransposeControls({ value, displayKey, onChange, disabled = false, isDark }: { value: number; displayKey: string; onChange: (value: number) => void; disabled?: boolean; isDark: boolean }) {
+export function ChartTransposeControls({ value, displayKey, originalKey, onChange, disabled = false, isDark }: { value: number; displayKey: string; originalKey?: string; onChange: (value: number, key?: string) => void; disabled?: boolean; isDark: boolean }) {
   const sharpKeys = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const flatKeys = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
   const normalizedKey = transposeChord(displayKey, 0, "sharps");
   const keyMatch = normalizedKey?.match(/^([A-G][#b]?)(.*)$/);
-  const currentKeyIndex = keyMatch ? sharpKeys.indexOf(keyMatch[1]) : -1;
+  const currentPitch = getChordRootPitch(displayKey);
   const keySuffix = keyMatch?.[2] ?? "";
-  const keyNames = displayKey.includes("b") ? flatKeys : sharpKeys;
+  const keyNames = originalKey ? MUSICAL_KEYS : displayKey.includes("b") ? flatKeys : sharpKeys;
+  const options = keyNames.map((key) => key + keySuffix);
+  const resetKey = originalKey || transposeChord(displayKey, -value, displayKey.includes("b") ? "flats" : "sharps");
   const buttonClass = "flex h-full w-9 shrink-0 items-center justify-center font-bold transition hover:bg-[#ed1746] hover:text-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ed1746] disabled:opacity-40";
   return <div className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold @min-[640px]/playback:*:h-11">
     <div role="group" aria-label="Transpose controls" className={`inline-flex h-11 shrink-0 items-center overflow-hidden rounded-full border ${isDark ? "border-[#343740] bg-[#202023]" : "border-[#d8d3c8] bg-white"}`}>
       <button type="button" disabled={disabled || value <= -12} aria-label="Transpose down one semitone" onClick={() => onChange(value - 1)} className={buttonClass}>−</button>
-      <select aria-label="Choose key or reset transposition" disabled={disabled || currentKeyIndex < 0} value={currentKeyIndex} onChange={(event) => {
+      <select aria-label="Choose key or reset transposition" disabled={disabled || currentPitch === null} value={displayKey} onChange={(event) => {
         if (event.target.value === "reset") { onChange(0); return; }
-        const targetIndex = Number(event.target.value);
-        const baseIndex = ((currentKeyIndex - value) % 12 + 12) % 12;
-        const offset = (targetIndex - baseIndex + 12) % 12;
-        onChange(offset > 6 ? offset - 12 : offset);
+        const targetKey = event.target.value;
+        const targetPitch = getChordRootPitch(targetKey);
+        if (targetPitch === null || currentPitch === null) return;
+        const basePitch = ((currentPitch - value) % 12 + 12) % 12;
+        const offset = (targetPitch - basePitch + 12) % 12;
+        onChange(targetPitch === currentPitch ? value : offset > 6 ? offset - 12 : offset, targetKey);
       }} className={`w-12 self-stretch appearance-none rounded-none px-1 text-center font-bold focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ed1746] ${isDark ? "bg-[#202023] text-[#ff7492]" : "bg-white text-[#c61039]"}`}>
-        {currentKeyIndex < 0 ? <option value={-1}>{displayKey || "Key"}</option> : null}
-        {keyNames.map((key, index) => <option key={key} value={index}>{key}{keySuffix}</option>)}
-        <option value="reset">Reset to {transposeChord(displayKey, -value, displayKey.includes("b") ? "flats" : "sharps") ?? "original key"}</option>
+        {!options.includes(displayKey) ? <option value={displayKey}>{displayKey || "Key"}</option> : null}
+        {options.map((key) => <option key={key} value={key}>{key}</option>)}
+        <option value="reset">Reset to {resetKey || "original key"}</option>
       </select>
       <button type="button" disabled={disabled || value >= 12} aria-label="Transpose up one semitone" onClick={() => onChange(value + 1)} className={buttonClass}>+</button>
     </div>

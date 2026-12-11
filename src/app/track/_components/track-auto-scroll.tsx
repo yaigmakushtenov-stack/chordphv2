@@ -22,16 +22,18 @@ type TrackAutoScrollProps = {
   accidentals: AccidentalPreference;
   onAccidentalsChange: () => void;
   transpose: number;
+  originalKey?: string;
   displayKey: string;
-  onTransposeChange: (value: number) => void;
+  onTransposeChange: (value: number, key?: string) => void;
   transposeDisabled?: boolean;
   vocals: boolean;
   onVocalsChange: (vocals: boolean) => void;
   instrumentOptions?: ReactNode;
+  options?: (close: () => void) => ReactNode;
   songNavigation?: ReactNode;
 };
 
-export function TrackAutoScroll({ chartRef, playbackAreaRef, fontSize, minFontSize, maxFontSize, onFontSizeChange, accidentals, onAccidentalsChange, transpose, displayKey, onTransposeChange, transposeDisabled, vocals, onVocalsChange, instrumentOptions, songNavigation }: TrackAutoScrollProps) {
+export function TrackAutoScroll({ chartRef, playbackAreaRef, fontSize, minFontSize, maxFontSize, onFontSizeChange, accidentals, onAccidentalsChange, transpose, originalKey, displayKey, onTransposeChange, transposeDisabled, vocals, onVocalsChange, instrumentOptions, options, songNavigation }: TrackAutoScrollProps) {
   const { resolvedTheme } = useAppTheme();
   const [speed, setSpeed] = useState(0);
   const isRunning = speed > 0;
@@ -117,10 +119,11 @@ export function TrackAutoScroll({ chartRef, playbackAreaRef, fontSize, minFontSi
       onZoomOut={() => onFontSizeChange(Math.max(minFontSize, fontSize - 1))}
       onZoomIn={() => onFontSizeChange(Math.min(maxFontSize, fontSize + 1))}
       onAccidentalsChange={onAccidentalsChange}
-      transposeControls={<ChartTransposeControls isDark={resolvedTheme === "dark"} value={transpose} displayKey={displayKey} onChange={onTransposeChange} disabled={transposeDisabled} />}
+      transposeControls={<ChartTransposeControls isDark={resolvedTheme === "dark"} value={transpose} originalKey={originalKey} displayKey={displayKey} onChange={onTransposeChange} disabled={transposeDisabled} />}
       viewControls={<ChartViewSelect isDark={resolvedTheme === "dark"} vocals={vocals} onChange={onVocalsChange} />}
       songNavigation={songNavigation}
       diagramControls={!vocals ? instrumentOptions : null}
+      options={options}
     />
   </ChartPlaybackDock>;
 }
