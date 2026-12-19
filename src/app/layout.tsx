@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PagePinchGuard } from "@/app/_components/page-pinch-guard";
 import { SessionRefresh } from "@/providers/session-refresh";
 import { ThemeProvider } from "@/providers/theme-provider";
 import "./globals.css";
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        <PagePinchGuard />
         <ThemeProvider>
           <SessionRefresh />
           {children}
