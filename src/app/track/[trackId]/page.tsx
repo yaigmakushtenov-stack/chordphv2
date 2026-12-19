@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/shared/app-shell";
 import { AnnotationViewer } from "@/app/track/_components/annotation-viewer";
 import { PracticeResumeTracker } from "@/components/shared/practice-resume-tracker";
-import { ScreenWakeLock } from "@/components/shared/screen-wake-lock";
 import { auth } from "@/lib/auth";
 import { getMediaLinkConfiguration } from "@/services/media-link-service";
 import { SetListService } from "@/services/setlist-service";
@@ -42,7 +41,6 @@ export default async function TrackPage({
 
   return (
     <AppShell>
-      <ScreenWakeLock />
       <PracticeResumeTracker
         item={{
           href: `/track/${track.id}#song-chart`,

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState, type RefObject } from "react";
-import { ScreenWakeLock } from "@/components/shared/screen-wake-lock";
 import { SongChart, parseSongChartSource } from "@/components/shared/chords/song-chart";
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
@@ -35,7 +34,6 @@ export function OfflineChart({ chart, playbackAreaRef }: { chart: ChartData; pla
   }
 
   return <article className="min-w-0">
-    <ScreenWakeLock />
     <h2 className="break-words text-2xl font-black">{chart.title}</h2>
     <p className="mt-1 text-[13px] text-[#666] dark:text-[#b4b4bc]">{chart.artistName} · Key {getTransposedSetListKey(chart.key, transpose)}{chart.tempo ? ` · ${chart.tempo} BPM` : ""}{chart.timeSignature ? ` · ${chart.timeSignature}` : ""}</p>
     <p className="mt-1 text-[12px] text-[#666] dark:text-[#b4b4bc]">Tuning {chart.tuning}{chart.capo !== null ? ` · Capo ${chart.capo}` : ""}</p>

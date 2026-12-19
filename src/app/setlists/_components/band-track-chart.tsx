@@ -3,7 +3,6 @@
 import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { BackLink } from "@/components/shared/back-link";
-import { ScreenWakeLock } from "@/components/shared/screen-wake-lock";
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
 import { ChartDiagramSelect } from "@/components/shared/chart-playback-toolbar";
@@ -53,7 +52,6 @@ export function BandTrackChart({ songNavigation, title, artistName, setListTitle
 
   return (
     <section ref={playbackAreaRef} className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto rounded-xl bg-white p-3 pb-40 text-[#111] sm:p-6 sm:pb-40 dark:bg-[#121214] dark:text-[#f5f5f5]">
-      <ScreenWakeLock />
       <BackLink href={backHref}>{setListTitle}</BackLink>
       <h1 className="mt-5 break-words text-2xl font-black sm:text-3xl">{title}</h1>
       <p className="mt-1 text-[13px] text-[#666] dark:text-[#b4b4bc]">{artistName} · Key {getTransposedSetListKey(baseKey, transpose)}{tempo ? ` · ${tempo} BPM` : ""}{timeSignature ? ` · ${timeSignature}` : ""}</p>

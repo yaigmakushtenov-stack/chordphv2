@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppMenuProvider, LeftLibraryPanel, MobileMenuButton } from "@/components/shared/app-shell/left-library-panel";
-import { ScreenWakeLock } from "@/components/shared/screen-wake-lock";
 import { StageView } from "@/app/events/_components/stage-view";
 import { createOfflineStagePlaylist } from "@/lib/client/offline-stage";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
@@ -180,7 +179,6 @@ export function OfflineLibrary() {
 
   if (stageOpen && requestedDownload && stagePlaylist) {
     return <div data-scroll-mode="contained" className="h-dvh overflow-hidden">
-      <ScreenWakeLock />
       <StageView key={requestedDownload.id} playlist={stagePlaylist} offline onExit={() => navigate(requestedDownload)} />
     </div>;
   }

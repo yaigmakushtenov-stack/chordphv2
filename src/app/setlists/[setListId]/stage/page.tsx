@@ -3,7 +3,6 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { SetListStage } from "@/app/setlists/_components/setlist-stage";
-import { ScreenWakeLock } from "@/components/shared/screen-wake-lock";
 import { auth } from "@/lib/auth";
 import { createOfflineStagePlaylist } from "@/lib/client/offline-stage";
 import { getOfflineSetList } from "@/services/offline-service";
@@ -26,10 +25,5 @@ export default async function SetListStagePage({ params }: { params: Promise<{ s
   playlist.setListId = setListId;
   playlist.eventTitle = "Setlist medley";
 
-  return (
-    <>
-      <ScreenWakeLock />
-      <SetListStage playlist={playlist} returnHref={`/setlists/${setListId}`} />
-    </>
-  );
+  return <SetListStage playlist={playlist} returnHref={`/setlists/${setListId}`} />;
 }
