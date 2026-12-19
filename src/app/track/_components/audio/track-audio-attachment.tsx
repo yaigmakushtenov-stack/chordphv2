@@ -56,6 +56,7 @@ export function TrackAudioAttachment({ onAttach, icon }: TrackAudioAttachmentPro
         className="inline-flex h-9 min-w-0 items-center justify-center gap-2 rounded-full border border-dashed border-[#c9c9c9] bg-white px-2 text-[11px] font-black text-[#555] transition hover:border-[#999] hover:bg-[#f4f4f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#48484e] dark:bg-[#202023] dark:text-[#d4d4d8] dark:hover:border-[#71717a] dark:hover:bg-[#29292d]"
       >
         {icon}
+        <span className="@[480px]/media:hidden">MP3</span>
         <span className="hidden @[480px]/media:inline">{isOpen ? "Close upload" : "+ Add MP3"}</span>
       </button>
       {isOpen ? (

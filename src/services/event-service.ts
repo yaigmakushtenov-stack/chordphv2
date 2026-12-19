@@ -9,6 +9,7 @@ import {
   VisibilityStatus,
 } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
+import { trackMediaSelect } from "@/services/track-media-service";
 import { queueNotifications } from "@/services/notification-service";
 
 const MAX_EVENT_TITLE_LENGTH = 120;
@@ -142,6 +143,7 @@ const eventStagePlaylistSelect = {
               capo: true,
               tempo: true,
               timeSignature: true,
+              ...trackMediaSelect,
               tuning: true,
               visibilityStatus: true,
               publicityStatus: true,

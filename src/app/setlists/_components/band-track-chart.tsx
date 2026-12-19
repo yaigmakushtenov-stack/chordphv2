@@ -14,6 +14,7 @@ import { splitVariationSuffix, transposeChordPro, type AccidentalPreference } fr
 import { getTransposedSetListKey, MAX_SETLIST_TRANSPOSE } from "@/lib/setlists/setlist-track-settings";
 
 type BandTrackChartProps = {
+  mediaReferences: ReactNode;
   songNavigation?: ReactNode;
   title: string;
   artistName: string;
@@ -28,7 +29,7 @@ type BandTrackChartProps = {
   initialTranspose: number;
 };
 
-export function BandTrackChart({ songNavigation, title, artistName, setListTitle, backHref, tuning, capo, tempo, timeSignature, lyricsAndChords, baseKey, initialTranspose }: BandTrackChartProps) {
+export function BandTrackChart({ mediaReferences, songNavigation, title, artistName, setListTitle, backHref, tuning, capo, tempo, timeSignature, lyricsAndChords, baseKey, initialTranspose }: BandTrackChartProps) {
   const playbackAreaRef = useRef<HTMLElement>(null);
   const chartRef = useRef<HTMLDivElement>(null);
   const [transpose, setTranspose] = useState(initialTranspose);
@@ -56,6 +57,7 @@ export function BandTrackChart({ songNavigation, title, artistName, setListTitle
       <h1 className="mt-5 break-words text-2xl font-black sm:text-3xl">{title}</h1>
       <p className="mt-1 text-[13px] text-[#666] dark:text-[#b4b4bc]">{artistName} · Key {getTransposedSetListKey(baseKey, transpose)}{tempo ? ` · ${tempo} BPM` : ""}{timeSignature ? ` · ${timeSignature}` : ""}</p>
       <p className="mt-1 text-[12px] text-[#666] dark:text-[#b4b4bc]">Tuning {tuning}{capo !== null ? ` · Capo ${capo}` : ""}</p>
+      {mediaReferences}
       <div ref={chartRef} className="mt-6">
         {lyricsAndChords.trim() ? <SongChart lyricsOnly={vocals} sections={parseSongChartSource(source, lyricsAndChords)} fontSize={fontSize} renderChord={renderChord} /> : <p className="text-[13px] text-[#666] dark:text-[#b4b4bc]">No lyrics or chords have been added to this track yet.</p>}
       </div>

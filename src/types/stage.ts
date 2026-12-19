@@ -1,4 +1,7 @@
+import type { TrackMediaData } from "@/types/media-link";
+
 export type StageTrackData = {
+  media?: TrackMediaData;
   id: string;
   setListTrackId: string;
   title: string;

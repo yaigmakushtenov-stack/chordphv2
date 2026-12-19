@@ -17,7 +17,7 @@ export default async function SetListStagePage({ params }: { params: Promise<{ s
   if (!session?.user?.id) redirect("/login");
 
   const { setListId } = await params;
-  const setList = await getOfflineSetList(session.user.id, { kind: "personal", id: setListId });
+  const setList = await getOfflineSetList(session.user.id, { kind: "personal", id: setListId }, true);
   if (!setList) notFound();
 
   const playlist = createOfflineStagePlaylist(setList);

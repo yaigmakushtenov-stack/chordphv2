@@ -11,6 +11,7 @@ import {
   type EventStagePlaylistRecord,
 } from "@/services/event-service";
 import { auth } from "@/lib/auth";
+import { toTrackMedia } from "@/services/track-media-service";
 import {
   parseSetListTrackArrangement,
   parseSetListTrackTranspose,
@@ -144,6 +145,7 @@ function toStagePlaylistData(
         lyricsAndChords,
         orderNumber: item.orderNumber,
         isAvailable: isViewable && lyricsAndChords.trim().length > 0,
+        media: isViewable && lyricsAndChords.trim() ? toTrackMedia(item.track) : undefined,
       };
     }),
   };

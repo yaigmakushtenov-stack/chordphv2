@@ -15,6 +15,7 @@ import { MoonIcon, SunIcon } from "@/components/shared/theme-toggle";
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
 import { SongChart } from "@/components/shared/chords/song-chart";
+import { TrackMediaReferences } from "@/components/shared/track-media-references";
 import { useChartPinchZoom } from "@/components/shared/chords/use-chart-pinch-zoom";
 import {
   AUTO_SCROLL_PIXELS_PER_SECOND,
@@ -743,6 +744,11 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
                   data-stage-track-id={track.setListTrackId}
                 >
                   <StageTrackHeader isDark={isDark} track={track} />
+                  {track.isAvailable && track.media ? (
+                    <div className="min-w-0 px-3">
+                      <TrackMediaReferences track={{ ...track.media, title: track.title, isOwner: false }} />
+                    </div>
+                  ) : null}
                   {track.isAvailable && track.sections.length ? (
                     <SongChart
                       sections={track.sections}

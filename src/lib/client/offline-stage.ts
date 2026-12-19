@@ -13,6 +13,7 @@ export function createOfflineStagePlaylist(download: OfflineDownload): StagePlay
     tracks: download.songs.map((song, index) => ({
       id: song.chart?.id ?? song.id,
       setListTrackId: song.id,
+      media: song.chart?.media,
       title: song.chart?.title ?? "Unavailable song",
       artistName: song.chart?.artistName ?? "",
       key: song.chart?.key ?? "",

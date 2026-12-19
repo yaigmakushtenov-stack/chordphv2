@@ -2,10 +2,11 @@ import "server-only";
 
 import { GroupMembershipStatus, Prisma, PublicityStatus, VisibilityStatus } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
+import { toTrackMedia, trackMediaSelect } from "@/services/track-media-service";
 import { parseSetListTrackArrangement, parseSetListTrackTranspose } from "@/lib/setlists/setlist-track-settings";
 import type { OfflineDownload, OfflineSetListRequest } from "@/types/offline";
 
-export async function getOfflineSetList(userId: string, request: OfflineSetListRequest): Promise<OfflineDownload | null> {
+export async function getOfflineSetList(userId: string, request: OfflineSetListRequest, includeStageMedia = false): Promise<OfflineDownload | null> {
   const scope: Prisma.SetListWhereInput = request.kind === "personal"
     ? { id: request.id, ownerId: userId }
     : { eventGroupSetLists: { some: { id: request.id, group: { memberships: { some: { userId, status: GroupMembershipStatus.ACCEPTED } } } } } };
@@ -29,6 +30,7 @@ export async function getOfflineSetList(userId: string, request: OfflineSetListR
     select: {
       id: true, settings: true,
       track: { select: {
+        ...(includeStageMedia ? trackMediaSelect : {}),
         title: true, artistName: true, key: true, tuning: true, capo: true, tempo: true, timeSignature: true, ownerId: true,
         annotation: { select: { lyricsAndChords: true, notes: true } },
       } },
@@ -40,6 +42,7 @@ export async function getOfflineSetList(userId: string, request: OfflineSetListR
     const arrangement = parseSetListTrackArrangement(item.settings);
     return [item.id, {
       id: item.id, href: `${href}/tracks/${item.id}`, title: item.track.title, artistName: item.track.artistName,
+      ...(includeStageMedia ? { media: toTrackMedia(item.track) } : {}),
       key: arrangement?.key ?? item.track.key, transpose: parseSetListTrackTranspose(item.settings),
       tuning: arrangement?.tuning ?? item.track.tuning, capo: arrangement ? arrangement.capo : item.track.capo,
       tempo: arrangement ? arrangement.tempo : item.track.tempo, timeSignature: arrangement?.timeSignature ?? item.track.timeSignature ?? "",

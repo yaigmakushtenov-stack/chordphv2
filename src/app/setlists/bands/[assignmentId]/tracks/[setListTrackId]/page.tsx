@@ -6,9 +6,11 @@ import { notFound, redirect } from "next/navigation";
 
 import { BandTrackChart } from "@/app/setlists/_components/band-track-chart";
 import { AppShell } from "@/components/shared/app-shell";
+import { TrackMediaReferences } from "@/components/shared/track-media-references";
 import { auth } from "@/lib/auth";
 import { parseSetListTrackArrangement, parseSetListTrackTranspose } from "@/lib/setlists/setlist-track-settings";
 import { SetListService } from "@/services/setlist-service";
+import { toTrackMedia } from "@/services/track-media-service";
 
 export const metadata: Metadata = { title: "Band Setlist Track | ChordPH" };
 
@@ -30,6 +32,16 @@ export default async function BandSetListTrackPage({ params }: {
   return (
     <AppShell mobileDocumentScroll>
         <BandTrackChart
+          mediaReferences={
+            <TrackMediaReferences
+              key={setListTrackId}
+              track={{
+                title: item.track.title,
+                isOwner: false,
+                ...toTrackMedia(item.track),
+              }}
+            />
+          }
         songNavigation={<SongNavigation previous={previousTrack ? { href: `/setlists/bands/${assignmentId}/tracks/${previousTrack.id}`, title: previousTrack.track.title } : undefined} next={nextTrack ? { href: `/setlists/bands/${assignmentId}/tracks/${nextTrack.id}`, title: nextTrack.track.title } : undefined} />}
           title={item.track.title}
           artistName={item.track.artistName}

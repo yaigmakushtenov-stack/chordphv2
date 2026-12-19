@@ -1,4 +1,7 @@
+import type { TrackMediaData } from "@/types/media-link";
+
 export type OfflineChart = {
+  media?: TrackMediaData;
   id: string;
   href: string;
   title: string;

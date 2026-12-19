@@ -1,5 +1,11 @@
 export type MediaLinkProvider = "spotify" | "youtube";
 
+export type TrackMediaData = {
+  youtubeLink: string | null;
+  spotifyLink: string | null;
+  audio: { playbackUrl: string } | null;
+};
+
 export type MediaLinkConfiguration = Record<MediaLinkProvider, boolean>;
 
 export type MediaLinkSearchInput = {

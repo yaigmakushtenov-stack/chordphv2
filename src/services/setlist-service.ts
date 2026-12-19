@@ -7,6 +7,7 @@ import {
   VisibilityStatus,
 } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
+import { trackMediaSelect } from "@/services/track-media-service";
 import {
   MAX_SETLIST_TRANSPOSE,
   mergeSetListTrackTranspose,
@@ -148,6 +149,7 @@ const bandSetListTrackSelect = {
       capo: true,
       tempo: true,
       timeSignature: true,
+      ...trackMediaSelect,
       annotation: { select: { lyricsAndChords: true } },
     },
   },
