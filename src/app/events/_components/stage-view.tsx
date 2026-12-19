@@ -15,6 +15,7 @@ import { MoonIcon, SunIcon } from "@/components/shared/theme-toggle";
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
 import { SongChart } from "@/components/shared/chords/song-chart";
+import { useChartPinchZoom } from "@/components/shared/chords/use-chart-pinch-zoom";
 import {
   AUTO_SCROLL_PIXELS_PER_SECOND,
   AUTO_SCROLL_SPEED_STEP,
@@ -133,6 +134,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   const [syncMode, setSyncMode] = useState<StageSyncMode>(isLocal ? "unsynced" : "synced");
   const [lockState, setLockState] = useState<StageSyncLockState>("free");
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  useChartPinchZoom(scrollerRef, chartZoom, MIN_STAGE_ZOOM, MAX_STAGE_ZOOM, STAGE_ZOOM_STEP, setChartZoom);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
   const lineRefs = useRef(new Map<string, HTMLElement>());
   const layoutMetricsRef = useRef<StageSectionMetric[]>([]);

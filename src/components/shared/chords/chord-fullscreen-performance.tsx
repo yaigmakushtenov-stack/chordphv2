@@ -18,6 +18,7 @@ import {
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
 import { SongChart } from "@/components/shared/chords/song-chart";
+import { useChartPinchZoom } from "@/components/shared/chords/use-chart-pinch-zoom";
 import {
   GUITAR_CHORDS,
   findPianoChord,
@@ -228,6 +229,7 @@ export function ChordFullscreenPerformanceView({
   const [chartZoom, setChartZoom] = useState(1);
   const [visibleSectionIds, setVisibleSectionIds] = useState<string[]>([]);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  useChartPinchZoom(scrollerRef, chartZoom, MIN_CHART_ZOOM, MAX_CHART_ZOOM, CHART_ZOOM_STEP, setChartZoom);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
   const lineRefs = useRef(new Map<number, HTMLElement>());
   const lyricLinesRef = useRef<ChordSectionLine[]>([]);

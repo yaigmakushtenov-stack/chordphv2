@@ -9,6 +9,7 @@ import {
 } from "@/components/shared/auto-scroll-speed-controls";
 
 import { ChartPlaybackDock, ChartPlaybackToolbar, ChartTransposeControls, ChartViewSelect } from "@/components/shared/chart-playback-toolbar";
+import { useChartPinchZoom } from "@/components/shared/chords/use-chart-pinch-zoom";
 import { useAppTheme } from "@/providers/theme-provider";
 import type { AccidentalPreference } from "@/lib/chords/chord-pro";
 
@@ -41,6 +42,7 @@ export function TrackAutoScroll({ chartRef, playbackAreaRef, fontSize, minFontSi
   const lastSpeedDownAtRef = useRef(0);
   useEffect(() => { if (speed > 0) lastPlayingSpeedRef.current = speed; }, [speed]);
   const controlsRef = useRef<HTMLDivElement>(null);
+  useChartPinchZoom(chartRef, fontSize, minFontSize, maxFontSize, 1, onFontSizeChange);
 
   useEffect(() => {
     if (!isRunning) return;
