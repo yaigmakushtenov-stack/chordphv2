@@ -68,7 +68,7 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
   const surface = isDark ? "border-[#343740] bg-[#17191f] text-[#f5f3ed]" : "border-[#d8d3c8] bg-white text-[#151515]";
   const control = "flex h-11 min-w-0 items-center justify-center gap-1 px-1 text-xs font-bold";
   const panelButton = control;
-  const panelTitle = panel === "key" ? "Song key" : panel === "scroll" ? "Auto-scroll" : "Chart display";
+  const panelTitle = panel === "key" ? "Song key" : panel === "scroll" ? "Auto scroll" : "Chart display";
 
   function closePanel(): void {
     setPanel(null);
@@ -107,7 +107,7 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
 
   return <div ref={rootRef} data-theme={isDark ? "dark" : "light"} className={`${styles.toolbar} relative min-w-0 border-t px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 ${isDark ? "border-[#23252a] bg-[#111216] text-[#f5f3ed]" : "border-[#dedbd2] bg-[#fffdf8] text-[#151515]"} ${className}`}>
     {panel ? <div id={panelId} ref={panelRef} tabIndex={-1} role="region" aria-label={panelTitle} className={`${styles.panel} slide-up-panel absolute bottom-full left-2 right-2 z-50 mb-2 grid max-h-[max(3rem,min(28rem,calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))))] gap-3 overflow-y-auto rounded-2xl border p-3 shadow-2xl outline-none sm:left-1/2 sm:right-auto sm:w-[min(24rem,calc(100cqw-1rem))] sm:-translate-x-1/2 ${surface}`}>
-      <div className="flex items-center justify-between gap-2"><span className={panel === "scroll" ? "sr-only" : "font-bold"}>{panelTitle}</span><button type="button" aria-label={`Close ${panelTitle.toLowerCase()}`} onClick={closePanel} className={`${panelButton} ml-auto w-11 text-lg`}>&times;</button></div>
+      <div className="flex items-center justify-between gap-2"><span className="font-bold">{panelTitle}</span><button type="button" aria-label={`Close ${panelTitle.toLowerCase()}`} onClick={closePanel} className={`${panelButton} ml-auto w-11 text-lg`}>&times;</button></div>
       {panel === "key" ? <>
         <div className="flex flex-wrap items-center gap-2">
           {transposeControls}
@@ -117,7 +117,7 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
         {typeof keyOptions === "function" ? keyOptions(closePanel) : keyOptions}
       </> : panel === "scroll" ? <div className={styles.scrollControls}>
         <button type="button" aria-label={speed > 0 ? "Pause auto-scroll" : "Start auto-scroll"} title={speed > 0 ? "Pause auto-scroll" : "Start auto-scroll"} onClick={onPlay} className={`${panelButton} ${styles.primary} ${styles.scrollToggle}`}><ScrollPlaybackIcon playing={speed > 0} /></button>
-        <AutoScrollSpeedControls speed={speed} isDark={isDark} onDecrease={onSpeedDown} onIncrease={onSpeedUp} />
+        <AutoScrollSpeedControls compact speed={speed} isDark={isDark} onDecrease={onSpeedDown} onIncrease={onSpeedUp} />
       </div> : <>
         <div role="group" aria-label="Chart font size controls" className={`${styles.group} w-fit`}>
           <button type="button" aria-label="Decrease chart font size" disabled={zoom <= minZoom} onClick={onZoomOut} className={`${control} w-11 disabled:opacity-40`}><ZoomIcon /></button>
