@@ -690,19 +690,17 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   }
 
   function handleStageScroll(): void {
-    if (
-      !isUserScrollingRef.current &&
-      (isApplyingRemoteScrollRef.current ||
-        performance.now() < programmaticScrollIgnoreUntilRef.current)
-    ) {
-      return;
-    }
-
-    updateStagePosition({ render: false });
-
     if (!isUserScrollingRef.current) {
+      if (
+        !isApplyingRemoteScrollRef.current &&
+        performance.now() >= programmaticScrollIgnoreUntilRef.current
+      ) {
+        updateStagePosition({ render: false });
+      }
       return;
     }
+
+    manualScrollPauseUntilRef.current = performance.now() + MANUAL_SCROLL_PAUSE_MS;
 
     if (scrollEndTimerRef.current !== null) {
       window.clearTimeout(scrollEndTimerRef.current);
@@ -776,7 +774,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
           onTouchStart={handleLocalScrollIntent}
           onWheel={handleLocalScrollIntent}
           tabIndex={-1}
-          className="min-h-0 overscroll-contain overflow-x-hidden overflow-y-auto px-0 pb-[42vh] sm:px-8 lg:px-12"
+          className="min-h-0 touch-pan-y overscroll-contain overflow-x-hidden overflow-y-auto px-0 pb-[42vh] sm:px-8 lg:px-12"
         >
           <div className="mx-auto grid max-w-[980px] gap-2">
             {tracks.length ? (
@@ -921,8 +919,8 @@ function StageTrackHeader({
 }) {
   return (
     <header
-      className={`sticky top-0 z-20 flex h-12 min-w-0 self-start items-center justify-start gap-2 pl-3 pr-28 backdrop-blur-md sm:h-14 sm:gap-3 ${
-        isDark ? "bg-[#08090b]/60 text-[#f5f3ed]" : "bg-[#f8f7f3]/60 text-[#151515]"
+      className={`sticky top-0 z-20 flex h-12 min-w-0 self-start items-center justify-start gap-2 pl-3 pr-28 sm:h-14 sm:gap-3 ${
+        isDark ? "bg-[#08090b] text-[#f5f3ed]" : "bg-[#f8f7f3] text-[#151515]"
       }`}
     >
       {track.displayKey ? (
