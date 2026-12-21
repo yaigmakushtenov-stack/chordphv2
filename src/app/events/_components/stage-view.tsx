@@ -875,8 +875,8 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         onZoomIn={() => setChartZoom((value) => Math.min(MAX_STAGE_ZOOM, value + STAGE_ZOOM_STEP))}
         onAccidentalsChange={() => setAccidentals((value) => value === "sharps" ? "flats" : "sharps")}
         songNavigation={{
-          previous: <button type="button" disabled={!previousSection} aria-label="Previous song" title={previousSong?.title} onClick={() => { if (previousSection) jumpToSection(previousSection); }} className={songNavigationButton}><span aria-hidden="true">&larr;</span> Prev</button>,
-          next: <button type="button" disabled={!nextSection} aria-label="Next song" title={nextSong?.title} onClick={() => { if (nextSection) jumpToSection(nextSection); }} className={songNavigationButton}>Next <span aria-hidden="true">&rarr;</span></button>,
+          previous: <button type="button" disabled={!previousSection} aria-label={previousSong ? `Previous song: ${previousSong.title}` : "No previous song"} title={previousSong?.title} onClick={() => { if (previousSection) jumpToSection(previousSection); }} className={songNavigationButton}><span aria-hidden="true" className="text-base leading-none">&larr;</span></button>,
+          next: <button type="button" disabled={!nextSection} aria-label={nextSong ? `Next song: ${nextSong.title}` : "No next song"} title={nextSong?.title} onClick={() => { if (nextSection) jumpToSection(nextSection); }} className={songNavigationButton}><span aria-hidden="true" className="text-base leading-none">&rarr;</span></button>,
         }}
         displayKey={activeTrackKey}
         transposeControls={<ChartTransposeControls isDark={isDark} value={activeTrackTranspose} displayKey={activeTrackKey} originalKey={tracks.find((track) => track.setListTrackId === activeSetListTrackId)?.key} disabled={!activeSetListTrackId} onChange={(value, key) => {

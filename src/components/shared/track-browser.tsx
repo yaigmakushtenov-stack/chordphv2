@@ -115,7 +115,7 @@ export function TrackBrowser({
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
+    <div className="flex w-full min-w-0 max-w-full flex-1 flex-col lg:min-h-0">
       <header className="shrink-0 border-b border-[#ececec] px-4 pb-3 pt-4 sm:px-6 dark:border-[#29292c]">
         {setList ? (
           <div className="mb-4">
@@ -229,7 +229,7 @@ export function TrackBrowser({
         </div>
       </header>
 
-      <section className="flex-1 px-2 py-3 sm:px-4 lg:min-h-0 lg:overflow-y-auto">
+      <section className="w-full min-w-0 max-w-full flex-1 px-2 py-3 sm:px-4 lg:min-h-0 lg:overflow-y-auto">
         <div className="flex items-center justify-between gap-3 px-2 pb-2">
           <div className="min-w-0">
             <h2 className="truncate text-[13px] font-bold">
@@ -261,7 +261,7 @@ export function TrackBrowser({
               return (
                 <article
                   key={track.id}
-                  className="group flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-[#f4f4f4] dark:hover:bg-[#1e1e21]"
+                  className="group flex w-full min-w-0 max-w-full items-center gap-2 rounded-lg sm:gap-3 px-2 py-2 transition hover:bg-[#f4f4f4] dark:hover:bg-[#1e1e21]"
                 >
                   <TrackIcon />
                   <Link
@@ -303,7 +303,7 @@ export function TrackBrowser({
                       disabled={isPending}
                       onClick={() => handleAdd(track.id, isAdded)}
                       aria-label={isAdded ? `Add ${track.title} again` : `Add ${track.title} to setlist`}
-                      className="inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-[#b8b8b8] px-3 text-[12px] font-bold text-[#555] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#e9e9e9] disabled:text-[#777] dark:border-[#626269] dark:text-[#d4d4d8] dark:disabled:bg-[#29292d] dark:disabled:text-[#a1a1aa]"
+                      className="inline-flex h-9 min-w-[5.5rem] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[#b8b8b8] px-3 text-[12px] font-bold text-[#555] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#e9e9e9] disabled:text-[#777] dark:border-[#626269] dark:text-[#d4d4d8] dark:disabled:bg-[#29292d] dark:disabled:text-[#a1a1aa]"
                     >
                       {isCurrentPending ? "Adding…" : isAdded ? "Add again" : "Add"}
                     </button>

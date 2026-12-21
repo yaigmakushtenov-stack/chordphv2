@@ -77,3 +77,20 @@
   flex: 0 0 44px;
 }
 .toolbar .panel select:not([data-key-picker]) { font-size: 16px; }
+
+.toolbar .scrollControls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+.toolbar .scrollControls .scrollToggle {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+.toolbar .scrollControls [data-speed-group] > span {
+  width: 72px;
+  min-width: 72px;
+  white-space: nowrap;
+}
