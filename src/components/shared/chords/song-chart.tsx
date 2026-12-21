@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, type CSSProperties, type ReactNode } from "react";
 
+import { useChartFont } from "./chart-font";
 import { getChordRowTokens, transposeChord } from "@/lib/chords/chord-pro";
 import { getSectionTitle } from "@/lib/chords/song-sections";
 
@@ -48,6 +49,7 @@ export function SongChart({
   sectionPlaceholderId,
   theme = "auto",
 }: SongChartProps) {
+  const chartFont = useChartFont();
   const chartSections = useMemo(
     () => sections.map((section) => ({ ...section, rows: getChartRows(section.lines).flatMap((row): ChartRow[] => {
       if (!lyricsOnly) return [row];
@@ -77,7 +79,7 @@ export function SongChart({
       : "border-[#dedede] dark:border-[#343438]";
 
   return (
-    <div className={`min-w-0 space-y-5 font-mono leading-[1.5] ${className}`} style={{ fontSize }}>
+    <div className={`min-w-0 space-y-5 leading-[1.5] ${className}`} style={{ fontSize, fontFamily: chartFont.family }}>
       {chartSections.map((section) => {
         const active = activeSectionIds.includes(section.id);
 
@@ -190,7 +192,7 @@ function PairedRow({
             key={`${tokenIndex}-${characterIndex}`}
             className="relative inline-block whitespace-pre pt-[1.5em] align-baseline"
           >
-            <ChordAtColumn anchor={chord} offset={0} renderChord={renderChord} />
+            <ChordAtColumn anchor={chord} renderChord={renderChord} />
             {"\u00a0"}
           </div>
         ) : <span key={`${tokenIndex}-${characterIndex}`}>{character}</span>);
@@ -210,7 +212,7 @@ function PairedRow({
           <ChordAtColumn
             key={`${chord.column}-${chord.value}`}
             anchor={chord}
-            offset={chord.column - tokenStart}
+            prefix={lyricCharacters.slice(tokenStart, chord.column).join("")}
             renderChord={renderChord}
           />
         ))}
@@ -223,13 +225,14 @@ function PairedRow({
   return <>{parts}</>;
 }
 
-function ChordAtColumn({ anchor, offset, renderChord }: {
+function ChordAtColumn({ anchor, prefix, renderChord }: {
   anchor: ChordAnchor;
-  offset: number;
+  prefix?: string;
   renderChord: SongChartProps["renderChord"];
 }) {
   return (
-    <div className="absolute top-0 z-10 inline-block w-max whitespace-nowrap [&>div]:min-h-0" style={{ left: `${offset}ch` }}>
+    <div className={`absolute left-0 top-0 z-10 w-max whitespace-nowrap [&>div]:min-h-0 ${prefix ? "inline-flex" : "inline-block"}`}>
+      {prefix ? <span aria-hidden="true" className="invisible select-none">{prefix}</span> : null}
       {anchor.isSeparator ? anchor.value : renderChord(anchor.value)}
     </div>
   );

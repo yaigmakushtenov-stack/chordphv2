@@ -18,6 +18,8 @@ import { useStageTouchScrolling } from "@/app/_components/page-pinch-guard";
 import { MoonIcon, SunIcon } from "@/components/shared/theme-toggle";
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
+import toolbarStyles from "@/components/shared/chart-playback-toolbar.module.css";
+import { useChartFont } from "@/components/shared/chords/chart-font";
 import { SongChart } from "@/components/shared/chords/song-chart";
 import { useChartPinchZoom } from "@/components/shared/chords/use-chart-pinch-zoom";
 import {
@@ -134,6 +136,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   const [accidentals, setAccidentals] =
     useState<AccidentalPreference>("sharps");
   const [scrollSpeed, setScrollSpeed] = useState(0);
+  const chartFont = useChartFont();
   const [chartZoom, setChartZoom] = useState(1);
   const [isNavigatorOpen, setIsNavigatorOpen] = useState(false);
   const [selectedChord, setSelectedChord] = useState<SelectedStageChord | null>(
@@ -531,7 +534,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
     resizeObserver.observe(scroller);
     resizeObserver.observe(list);
     return () => resizeObserver.disconnect();
-  }, [chartZoom, rebuildStageLayoutMetrics, stageDisplayMode]);
+  }, [chartFont, chartZoom, rebuildStageLayoutMetrics, stageDisplayMode]);
 
   useEffect(() => {
     if (scrollSpeed <= 0) {
@@ -874,7 +877,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         </div>
       ) : null}
 
-      <div className="h-[calc(61px+env(safe-area-inset-bottom))]">
+      <div className={toolbarStyles.stageSpace}>
       <ChartPlaybackDock areaRef={scrollerRef}>
       <ChartPlaybackToolbar
         className="pointer-events-auto w-full rounded-t-2xl border-x max-w-lg"

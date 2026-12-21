@@ -1,3 +1,22 @@
+.stageSpace {
+  height: calc(61px + env(safe-area-inset-bottom, 0px));
+}
+
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 600px), (max-height: 500px) {
+    .phoneInset {
+      padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      padding-inline: 14px;
+    }
+    .stageSpace {
+      height: calc(73px + env(safe-area-inset-bottom, 0px));
+    }
+    .phoneInset [role="region"] {
+      max-height: calc(100dvh - 94px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    }
+  }
+}
+
 .toolbar {
   --control-bg: #fff;
   --control-edge: #a9a39a;

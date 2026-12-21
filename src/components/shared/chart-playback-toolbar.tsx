@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { CHART_FONTS, setChartFont, useChartFont } from "@/components/shared/chords/chart-font";
 import { AutoScrollSpeedControls } from "@/components/shared/auto-scroll-speed-controls";
 import { getChordRootPitch, transposeChord, type AccidentalPreference } from "@/lib/chords/chord-pro";
 import { MUSICAL_KEYS } from "@/lib/music/track-options";
@@ -62,6 +63,7 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
   const [panel, setPanel] = useState<"key" | "scroll" | "display" | null>(null);
   const [focusRequest, requestFocus] = useState(0);
   const panelId = useId();
+  const chartFont = useChartFont();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -105,7 +107,7 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
     }}>{children}</button>;
   }
 
-  return <div ref={rootRef} data-theme={isDark ? "dark" : "light"} className={`${styles.toolbar} relative min-w-0 border-t px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 ${isDark ? "border-[#23252a] bg-[#111216] text-[#f5f3ed]" : "border-[#dedbd2] bg-[#fffdf8] text-[#151515]"} ${className}`}>
+  return <div ref={rootRef} data-theme={isDark ? "dark" : "light"} className={`${styles.toolbar} ${styles.phoneInset} relative min-w-0 border-t px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 ${isDark ? "border-[#23252a] bg-[#111216] text-[#f5f3ed]" : "border-[#dedbd2] bg-[#fffdf8] text-[#151515]"} ${className}`}>
     {panel ? <div id={panelId} ref={panelRef} tabIndex={-1} role="region" aria-label={panelTitle} className={`${styles.panel} slide-up-panel absolute bottom-full left-2 right-2 z-50 mb-2 grid max-h-[max(3rem,min(28rem,calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))))] gap-3 overflow-y-auto rounded-2xl border p-3 shadow-2xl outline-none sm:left-1/2 sm:right-auto sm:w-[min(24rem,calc(100cqw-1rem))] sm:-translate-x-1/2 ${surface}`}>
       <div className="flex items-center justify-between gap-2"><span className="font-bold">{panelTitle}</span><button type="button" aria-label={`Close ${panelTitle.toLowerCase()}`} onClick={closePanel} className={`${panelButton} ml-auto w-11 text-lg`}>&times;</button></div>
       {panel === "key" ? <>
@@ -124,6 +126,19 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
           <span className="min-w-14 text-center text-xs font-bold tabular-nums">{Math.round(zoom * 100)}%</span>
           <button type="button" aria-label="Increase chart font size" disabled={zoom >= maxZoom} onClick={onZoomIn} className={`${control} w-11 disabled:opacity-40`}><ZoomIcon plus /></button>
         </div>
+        <label className="flex items-center justify-between gap-3 text-sm font-bold">
+          Chart font
+          <select
+            value={chartFont.name}
+            onChange={(event) => setChartFont(event.target.value)}
+            style={{ fontFamily: chartFont.family }}
+            className={`h-11 min-w-0 flex-1 rounded-full border px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] ${surface}`}
+          >
+            {CHART_FONTS.map((font) => (
+              <option key={font.name} value={font.name} style={{ fontFamily: font.family }}>{font.name}</option>
+            ))}
+          </select>
+        </label>
         <div className="grid gap-2 sm:grid-cols-2">{viewControls}{diagramControls}</div>
         {typeof options === "function" ? options(closePanel) : options}
       </>}
