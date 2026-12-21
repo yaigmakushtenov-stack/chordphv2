@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { QuickToolsDock } from "@/components/shared/app-shell/quick-tools-dock";
 import { AppMenuProvider, LeftLibraryPanel, MobileMenuButton } from "@/components/shared/app-shell/left-library-panel";
 import { StageView } from "@/app/events/_components/stage-view";
 import { createOfflineStagePlaylist } from "@/lib/client/offline-stage";
@@ -113,15 +114,16 @@ export function OfflineLibrary() {
   const stagePlaylist = useMemo(() => requestedDownload ? createOfflineStagePlaylist(requestedDownload) : null, [requestedDownload]);
   const visibleDownloads = downloads.filter((download) => !kind || download.kind === kind);
 
-  function navigate(download: OfflineDownload | null, song?: string): void {
+  function navigate(download: OfflineDownload | null, song?: string, filter: OfflineDownload["kind"] | null = null): void {
     const params = new URLSearchParams();
     if (download) params.set("download", download.id);
     if (song) params.set("song", song);
+    if (filter) params.set("kind", filter);
     window.history.pushState(null, "", `/offline${params.size ? `?${params}` : ""}`);
     setSelectedId(download?.id ?? null);
     setSongId(song ?? null);
     setStageOpen(false);
-    setKind(null);
+    setKind(filter);
     window.scrollTo({ top: 0 });
     mainRef.current?.scrollTo({ top: 0 });
   }
@@ -191,7 +193,7 @@ export function OfflineLibrary() {
     </header>
     <div className="grid flex-1 gap-2 p-2 lg:min-h-0 lg:grid-cols-[minmax(220px,280px)_1fr]">
     <LeftLibraryPanel offlineReader disconnected={!online} />
-    <main ref={mainRef} className="min-w-0 rounded-xl bg-white px-4 pb-28 pt-6 sm:px-6 lg:overflow-y-auto lg:overscroll-y-contain dark:bg-[#111113]">
+    <main ref={mainRef} className={`min-w-0 rounded-xl bg-white px-4 pt-6 sm:px-6 lg:overflow-y-auto lg:overscroll-y-contain dark:bg-[#111113] ${activeSong ? "pb-28" : "pb-6 lg:pb-28"}`}>
       {message ? <p role="alert" className="mb-4 text-[13px] text-[#c90f39] dark:text-[#fb7185]">{message}</p> : null}
       {loading ? <p role="status" className="text-[13px]">Loading saved songs…</p> : requestedDownload ? <>
         <div className="mb-5 flex items-center justify-between gap-3">
@@ -222,6 +224,12 @@ export function OfflineLibrary() {
       </>}
     </main>
     </div>
+    {!activeSong ? (
+      <QuickToolsDock
+        offlineFilter={kind}
+        onOfflineFilter={online ? undefined : (filter) => navigate(null, undefined, filter)}
+      />
+    ) : null}
     {editTarget ? <OfflineEditDialog downloads={editTarget.originals} download={editTarget.download} pending={pending} error={editError} onCancel={() => setEditTarget(null)} onSave={(edits) => void saveEdits(edits)} onDelete={editTarget.download ? () => setRemoveTarget(editTarget.download!) : undefined} /> : null}
     {removeTarget ? <RemoveDownloadDialog title={removeTarget === "all" ? "all saved charts and setlists" : removeTarget.title} pending={pending} onCancel={() => setRemoveTarget(null)} onConfirm={() => void remove()} /> : null}
   </div></AppMenuProvider>;

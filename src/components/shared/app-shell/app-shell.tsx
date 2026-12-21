@@ -7,6 +7,7 @@ import {
   LeftLibraryPanel,
   MobileMenuButton,
 } from "@/components/shared/app-shell/left-library-panel";
+import { QuickToolsDock } from "@/components/shared/app-shell/quick-tools-dock";
 import { StickyMusicPlayer } from "@/components/shared/app-shell/sticky-music-player";
 import { MobileAutoHideHeader } from "@/components/shared/app-shell/mobile-auto-hide-header";
 import { NotificationButton } from "@/components/shared/notifications";
@@ -222,6 +223,7 @@ export async function AppShell({
           </main>
         </div>
 
+        {!focusMode ? <QuickToolsDock /> : null}
         {!focusMode ? <StickyMusicPlayer /> : null}
       </div>
     </AppMenuProvider>
