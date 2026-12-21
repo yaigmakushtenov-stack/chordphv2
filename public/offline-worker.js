@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "chordph-reader-";
-const CACHE_NAME = `${CACHE_PREFIX}v12`;
+const CACHE_NAME = `${CACHE_PREFIX}v13`;
 const READER_URL = "/offline";
 let preparation;
 
@@ -20,7 +20,12 @@ function staticUrl(value, base = self.location.origin) {
   return url.origin === self.location.origin && url.pathname.startsWith("/_next/static/") ? url.href : null;
 }
 
-async function prepareReader() {
+function refreshReader(reuseAssets = false) {
+  if (!preparation) preparation = prepareReader(reuseAssets).finally(() => { preparation = undefined; });
+  return preparation;
+}
+
+async function prepareReader(reuseAssets = false) {
   const response = await fetch(READER_URL, { cache: "no-store", redirect: "error" });
   if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) throw new Error("Reader unavailable");
   const html = await response.clone().text();
@@ -32,6 +37,7 @@ async function prepareReader() {
   if (!assets.size) throw new Error("Reader assets unavailable");
   const cache = await caches.open(CACHE_NAME);
   await Promise.all([...assets].map(async (url) => {
+    if (reuseAssets && await cache.match(url)) return;
     const asset = await fetch(url, { cache: "reload", redirect: "error" });
     if (!asset.ok) throw new Error("Asset unavailable");
     if (new URL(url).pathname.endsWith(".css")) {
@@ -51,8 +57,7 @@ async function prepareReader() {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type !== "PREPARE_OFFLINE" || !event.ports[0]) return;
-  if (!preparation) preparation = prepareReader().finally(() => { preparation = undefined; });
-  event.waitUntil(preparation.then(
+  event.waitUntil(refreshReader().then(
     () => event.ports[0].postMessage({ ok: true }),
     () => event.ports[0].postMessage({ ok: false }),
   ));
@@ -82,7 +87,14 @@ self.addEventListener("fetch", (event) => {
     } catch {
       return fetch(request);
     }
-    if (url.pathname === READER_URL && cached) return cached;
+    if (url.pathname === READER_URL && cached) {
+      if (self.navigator.onLine) {
+        event.waitUntil(refreshReader(true).catch(() => {
+          console.warn("Offline reader update unavailable. Keeping the saved version.");
+        }));
+      }
+      return cached;
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6_000);
     try {

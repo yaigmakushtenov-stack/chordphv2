@@ -33,6 +33,10 @@ body,
   touch-action: pan-x pan-y;
 }
 
+.app-shell [data-dashboard-scroll-container] nav[aria-label="Quick tools"] {
+  display: none;
+}
+
 html:has(.app-shell[data-scroll-mode="contained"]),
 body:has(.app-shell[data-scroll-mode="contained"]) {
   height: 100%;
