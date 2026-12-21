@@ -28,7 +28,11 @@
   color: var(--control-text);
   font-weight: 700;
 }
-.slot > *, .button { width: 100%; }
+.toolbar .slot > *,
+.toolbar .button {
+  width: 100%;
+  border-radius: 9999px;
+}
 .toolbar :is(.button, .slot > *, .panel button, .panel select):hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--button-hover, var(--control-hover));
 }
