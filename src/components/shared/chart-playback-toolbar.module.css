@@ -23,7 +23,7 @@
   min-width: 0;
   min-height: 44px;
   border: 1px solid var(--control-edge);
-  border-radius: var(--control-radius);
+  border-radius: 9999px;
   background: var(--control-bg);
   color: var(--control-text);
   font-weight: 700;
@@ -31,7 +31,6 @@
 .toolbar .slot > *,
 .toolbar .button {
   width: 100%;
-  border-radius: 9999px;
 }
 .toolbar :is(.button, .slot > *, .panel button, .panel select):hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--button-hover, var(--control-hover));
@@ -69,7 +68,12 @@
 .toolbar [data-key-field] {
   min-height: 44px;
   border: 1px solid var(--control-edge);
-  border-radius: var(--control-radius);
+  border-radius: 9999px;
   background: var(--control-bg);
+}
+.toolbar .panel :is(.group, [data-speed-group]) > button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
 }
 .toolbar .panel select:not([data-key-picker]) { font-size: 16px; }
