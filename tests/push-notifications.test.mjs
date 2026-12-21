@@ -33,6 +33,7 @@ function loadSource(path, dependencies) {
 function eventFixture(role, status = "ACCEPTED") {
   const queued = [];
   const membershipQueries = [];
+  const updates = [];
   const transaction = {
     groupMembership: {
       findUnique: async (query) => {
@@ -48,7 +49,9 @@ function eventFixture(role, status = "ACCEPTED") {
     event: { create: async ({ data }) => ({ id: "event-1", ...data }) },
   };
   const service = loadSource("src/services/event-service.ts", {
-    "@/lib/prisma": { $transaction: async (callback) => callback(transaction) },
+    "@/lib/prisma": { $transaction: async (callback) => callback(transaction), event: { updateMany: async (query) => { updates.push(query); return { count: 1 }; } } },
+    "@/lib/music/event-wall-time": loadSource("src/lib/music/event-wall-time.ts", {}),
+    "@/services/track-media-service": { trackMediaSelect: {} },
     "@/services/notification-service": { queueNotifications: async (client, input) => {
       assert.equal(client, transaction);
       queued.push(input);
@@ -59,7 +62,7 @@ function eventFixture(role, status = "ACCEPTED") {
     startDate: new Date("2026-10-10T10:00:00Z"), place: "Studio",
     role: "OWNER",
   };
-  return { service, input, queued, membershipQueries };
+  return { service, input, queued, membershipQueries, updates };
 }
 
 test("owner-created band events queue notifications for the other accepted members", async () => {
@@ -449,4 +452,26 @@ test("disabling Android push waits for an in-flight token save before removing i
     resolveSave?.();
     await fixture.restore();
   }
+});
+
+test("event schedule updates validate dates and timezone and retain the owner guard", async () => {
+  const { service, updates } = eventFixture("OWNER");
+  const base = { eventId: "event-1", ownerId: "creator", title: "Updated" };
+  const schedule = { startDate: new Date("2026-12-23T10:00:00Z"), endDate: null, timezone: "Asia/Manila", place: "Hall", locationAddress: "" };
+  await service.updateEventDetails({ ...base, schedule });
+  assert.deepEqual(updates[0].where, { id: "event-1", ownerId: "creator" });
+  assert.deepEqual(updates[0].data, { title: "Updated", ...schedule, locationAddress: null });
+  await assert.rejects(service.updateEventDetails({ ...base, schedule: { ...schedule, timezone: "Unknown/Zone" } }), { code: "INVALID_INPUT" });
+  await assert.rejects(service.updateEventDetails({ ...base, schedule: { ...schedule, endDate: schedule.startDate } }), { code: "INVALID_INPUT" });
+  assert.equal(updates.length, 1);
+  await service.updateEventDetails(base);
+  assert.deepEqual(updates[1].data, { title: "Updated" });
+});
+
+test("wall times round-trip in Manila and reject DST gaps", () => {
+  const { fromEventWallTime, toEventWallTime } = loadSource("src/lib/music/event-wall-time.ts", {});
+  const date = new Date("2026-12-23T10:00:00Z");
+  assert.equal(toEventWallTime(date, "Asia/Manila"), "2026-12-23T18:00");
+  assert.equal(fromEventWallTime("2026-12-23T18:00", "Asia/Manila").toISOString(), date.toISOString());
+  assert.equal(fromEventWallTime("2026-03-08T02:30", "America/New_York"), null);
 });

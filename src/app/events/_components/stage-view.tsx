@@ -701,6 +701,13 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   }
 
 
+  const activeTrackIndex = tracks.findIndex((track) => track.setListTrackId === activeSetListTrackId);
+  const previousSong = activeTrackIndex >= 0 ? tracks[activeTrackIndex - 1] : undefined;
+  const nextSong = activeTrackIndex >= 0 ? tracks[activeTrackIndex + 1] : undefined;
+  const previousSection = previousSong?.sections[0]?.id;
+  const nextSection = nextSong?.sections[0]?.id;
+  const songNavigationButton = "hover:bg-current/5 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ed1746] disabled:opacity-35";
+
   return (
     <main
       className={`grid h-dvh min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden font-mono ${
@@ -742,7 +749,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
                   className="grid min-w-0 gap-2"
                   data-stage-track-id={track.setListTrackId}
                 >
-                  <StageTrackHeader isDark={isDark} track={track} />
+                  <StageTrackHeader isDark={isDark} track={track} navigatorOpen={isNavigatorOpen} onOpenSections={() => setIsNavigatorOpen((open) => !open)} />
                   {track.isAvailable && track.sections.length ? (
                     <SongChart
                       sections={track.sections}
@@ -849,21 +856,23 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         </div>
       ) : null}
 
-      <div className="h-[calc(117px+env(safe-area-inset-bottom))] sm:h-[calc(61px+env(safe-area-inset-bottom))]">
+      <div className="h-[calc(61px+env(safe-area-inset-bottom))]">
       <ChartPlaybackDock areaRef={scrollerRef}>
       <ChartPlaybackToolbar
-        className="pointer-events-auto w-full rounded-t-2xl border-x @min-[640px]/playback:w-fit @min-[640px]/playback:max-w-[calc(100%-1rem)]"
+        className="pointer-events-auto w-full rounded-t-2xl border-x max-w-lg"
         isDark={isDark} speed={scrollSpeed} zoom={chartZoom} minZoom={MIN_STAGE_ZOOM} maxZoom={MAX_STAGE_ZOOM} accidentals={accidentals}
         onPlay={toggleAutoScroll} onSpeedDown={decreaseScrollSpeed} onSpeedUp={increaseScrollSpeed}
         onZoomOut={() => setChartZoom((value) => Math.max(MIN_STAGE_ZOOM, value - STAGE_ZOOM_STEP))}
         onZoomIn={() => setChartZoom((value) => Math.min(MAX_STAGE_ZOOM, value + STAGE_ZOOM_STEP))}
         onAccidentalsChange={() => setAccidentals((value) => value === "sharps" ? "flats" : "sharps")}
-        songNavigation={<nav aria-label="Setlist song navigation" className="flex shrink-0 gap-1">{([-1, 1] as const).map((offset) => {
-          const currentIndex = tracks.findIndex((track) => track.setListTrackId === activeSetListTrackId);
-          const target = currentIndex >= 0 ? tracks[currentIndex + offset] : undefined;
-          return <button key={offset} type="button" disabled={!target?.sections[0]} aria-label={offset === -1 ? "Previous song" : "Next song"} title={target?.title} onClick={() => { if (target?.sections[0]) jumpToSection(target.sections[0].id); }} className="flex size-8 shrink-0 items-center justify-center rounded-full border border-current/20 hover:border-[#ed1746] focus-visible:outline-2 focus-visible:outline-[#ed1746] disabled:opacity-30">{offset === -1 ? "\u2190" : "\u2192"}</button>;
-        })}</nav>}
-        transposeControls={<ChartTransposeControls isDark={isDark} value={activeTrackTranspose} displayKey={activeTrackKey} disabled={!activeSetListTrackId} onChange={(value) => {
+        songNavigation={{
+          previous: <button type="button" disabled={!previousSection} aria-label="Previous song" title={previousSong?.title} onClick={() => { if (previousSection) jumpToSection(previousSection); }} className={songNavigationButton}><span aria-hidden="true">&larr;</span> Prev</button>,
+          next: <button type="button" disabled={!nextSection} aria-label="Next song" title={nextSong?.title} onClick={() => { if (nextSection) jumpToSection(nextSection); }} className={songNavigationButton}>Next <span aria-hidden="true">&rarr;</span></button>,
+        }}
+        displayKey={activeTrackKey}
+        transposeControls={<ChartTransposeControls isDark={isDark} value={activeTrackTranspose} displayKey={activeTrackKey} originalKey={tracks.find((track) => track.setListTrackId === activeSetListTrackId)?.key} disabled={!activeSetListTrackId} onChange={(value, key) => {
+          if (key?.includes("b")) setAccidentals("flats");
+          if (key?.includes("#")) setAccidentals("sharps");
           if (activeSetListTrackId) setTrackTransposes((current) => ({ ...current, [activeSetListTrackId]: clampTranspose(value) }));
         }} />}
         viewControls={<ChartViewSelect isDark={isDark} vocals={stageInstrument === "vocals"} onChange={(vocals) => setStageInstrument(vocals ? "vocals" : "instruments")} />}
@@ -887,9 +896,13 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
 function StageTrackHeader({
   isDark,
   track,
+  navigatorOpen,
+  onOpenSections,
 }: {
   isDark: boolean;
   track: StageTrackDocument;
+  navigatorOpen: boolean;
+  onOpenSections: () => void;
 }) {
   return (
     <header
@@ -916,6 +929,7 @@ function StageTrackHeader({
           {track.activeTranspose}
         </span>
       ) : null}
+      <button type="button" aria-expanded={navigatorOpen} onClick={onOpenSections} className="ml-auto flex h-11 shrink-0 items-center rounded-lg px-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-[#ed1746] lg:hidden">Sections</button>
     </header>
   );
 }

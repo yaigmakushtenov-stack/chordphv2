@@ -1,5 +1,7 @@
 "use client";
 
+import type { ChartSongNavigation } from "@/components/shared/chart-playback-toolbar";
+
 import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { BackLink } from "@/components/shared/back-link";
@@ -15,7 +17,7 @@ import { getTransposedSetListKey, MAX_SETLIST_TRANSPOSE } from "@/lib/setlists/s
 
 type BandTrackChartProps = {
   mediaReferences: ReactNode;
-  songNavigation?: ReactNode;
+  songNavigation?: ChartSongNavigation;
   title: string;
   artistName: string;
   setListTitle: string;

@@ -3,6 +3,7 @@ import type { SetListBrowseTrackData } from "@/types/setlist";
 
 type SetListTrackBrowserProps = {
   initialQuery: string;
+  returnToEdit: boolean;
   setListId: string;
   setListTitle: string;
   tracks: SetListBrowseTrackData[];
@@ -10,6 +11,7 @@ type SetListTrackBrowserProps = {
 
 export function SetListTrackBrowser({
   initialQuery,
+  returnToEdit,
   setListId,
   setListTitle,
   tracks,
@@ -18,7 +20,7 @@ export function SetListTrackBrowser({
     <TrackBrowser
       initialQuery={initialQuery}
       isAuthenticated
-      setList={{ id: setListId, title: setListTitle }}
+      setList={{ id: setListId, title: setListTitle, returnToEdit }}
       tracks={tracks}
     />
   );

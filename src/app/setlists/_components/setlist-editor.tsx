@@ -1,6 +1,5 @@
 "use client";
 
-import { SwipeRow } from "./swipe-row";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
@@ -49,6 +48,15 @@ export function SetListEditor({ setList, isEditing = false, trackPath = `/setlis
     });
   }
 
+  function duplicateTrack(id: string): void {
+    startTransition(async () => {
+      const result = await SetListActions.copyTrackArrangement({ sourceSetListId: setList.id, sourceSetListTrackId: id, targetSetListId: setList.id });
+      if (!result.ok) { showToast({ title: "Song not duplicated", description: result.error.message, tone: "error" }); return; }
+      showToast({ title: "Song duplicated", tone: "success" });
+      router.refresh();
+    });
+  }
+
   function persistOrder(
     nextTracks: SetListTrackData[],
     previousTracks: SetListTrackData[],
@@ -90,41 +98,8 @@ export function SetListEditor({ setList, isEditing = false, trackPath = `/setlis
                     : "hover:bg-[#fafafa] dark:hover:bg-[#1f1f22]"
                 }`}
               >
-                <SwipeRow enabled={isEditing} actions={<div className="flex shrink-0 gap-1">
-                    {item.trackId ? (
-                      <Link
-                        href={`/setlists/${setList.id}/tracks/${item.id}/edit`}
-                        aria-label={`Edit the ${item.title} arrangement`}
-                        title="Edit arrangement"
-                        className="inline-flex size-9 items-center justify-center rounded-full border border-[#d9d9d9] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f]"
-                      >
-                        <PencilIcon />
-                      </Link>
-                    ) : null}
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onPointerDown={(event) => reorder.start(event, item.id)}
-                      onPointerMove={reorder.move}
-                      onPointerUp={reorder.end}
-                      onPointerCancel={reorder.cancel}
-                      onKeyDown={(event) => reorder.keyDown(event, item.id)}
-                      aria-label={`Arrange ${item.title}. Use arrow keys or drag.`}
-                      className="inline-flex size-9 touch-none cursor-grab items-center justify-center rounded-full border border-[#dedede] text-[#777] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#3a3a3f] dark:text-[#a1a1aa]"
-                    >
-                      <DragHandleIcon />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => handleRemoveTrack(item.id)}
-                      className="inline-flex size-9 items-center justify-center rounded-full text-[18px] text-[#777] transition hover:bg-[#fff0f3] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-40 dark:text-[#a1a1aa] dark:hover:bg-[#3a111d]"
-                      aria-label={`Remove ${item.title}`}
-                    >
-                      ×
-                    </button>
-                  </div>}>
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-[60%] flex-1 items-center gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#f1f1f1] text-[12px] font-black dark:bg-[#28282c]">
                   {index + 1}
                 </span>
@@ -157,7 +132,42 @@ export function SetListEditor({ setList, isEditing = false, trackPath = `/setlis
                   </span>
                 )}
                 </div>
-                </SwipeRow>
+                {isEditing ? <div className="flex flex-wrap items-center gap-1 pl-12 sm:pl-0">
+                    {item.trackId ? (
+                      <Link
+                        href={`/setlists/${setList.id}/tracks/${item.id}/edit?returnTo=edit`}
+                        aria-label={`Edit the ${item.title} arrangement`}
+                        title="Edit arrangement"
+                        className="inline-flex h-9 px-2 text-xs items-center justify-center rounded-full border border-[#d9d9d9] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f]"
+                      >
+                        Arrangement
+                      </Link>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onPointerDown={(event) => reorder.start(event, item.id)}
+                      onPointerMove={reorder.move}
+                      onPointerUp={reorder.end}
+                      onPointerCancel={reorder.cancel}
+                      onKeyDown={(event) => reorder.keyDown(event, item.id)}
+                      aria-label={`Arrange ${item.title}. Use arrow keys or drag.`}
+                      className="inline-flex size-9 touch-none cursor-grab items-center justify-center rounded-full border border-[#dedede] text-[#777] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#3a3a3f] dark:text-[#a1a1aa]"
+                    >
+                      <DragHandleIcon />
+                    </button>
+                    {item.trackId ? <button type="button" disabled={isPending} onClick={() => duplicateTrack(item.id)} className="h-9 rounded-full border border-zinc-300 px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-zinc-700" aria-label={`Duplicate ${item.title}`}>Duplicate</button> : null}
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleRemoveTrack(item.id)}
+                      className="inline-flex h-9 items-center justify-center rounded-full px-2 text-xs text-[#666] transition hover:bg-[#fff0f3] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-40 dark:text-[#a1a1aa] dark:hover:bg-[#3a111d]"
+                      aria-label={`Remove ${item.title} from setlist`}
+                    >
+                      ×
+                    </button>
+                  </div> : null}
+                </div>
               </li>
             ))}
           </ol>
@@ -172,23 +182,5 @@ export function SetListEditor({ setList, isEditing = false, trackPath = `/setlis
         )}
       </section>
     </div>
-  );
-}
-
-function PencilIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      className="size-3.5"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m4 20 4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20Z" />
-      <path d="m14.5 6.5 3 3" />
-    </svg>
   );
 }

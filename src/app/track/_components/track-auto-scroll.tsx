@@ -1,5 +1,7 @@
 "use client";
 
+import type { ChartSongNavigation } from "@/components/shared/chart-playback-toolbar";
+
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import {
@@ -31,7 +33,7 @@ type TrackAutoScrollProps = {
   onVocalsChange: (vocals: boolean) => void;
   instrumentOptions?: ReactNode;
   options?: (close: () => void) => ReactNode;
-  songNavigation?: ReactNode;
+  songNavigation?: ChartSongNavigation;
 };
 
 export function TrackAutoScroll({ chartRef, playbackAreaRef, fontSize, minFontSize, maxFontSize, onFontSizeChange, accidentals, onAccidentalsChange, transpose, originalKey, displayKey, onTransposeChange, transposeDisabled, vocals, onVocalsChange, instrumentOptions, options, songNavigation }: TrackAutoScrollProps) {
@@ -114,7 +116,7 @@ export function TrackAutoScroll({ chartRef, playbackAreaRef, fontSize, minFontSi
 
   return <ChartPlaybackDock areaRef={playbackAreaRef} dockRef={controlsRef}>
     <ChartPlaybackToolbar
-      className="pointer-events-auto w-full rounded-t-2xl border-x shadow-lg @min-[640px]/playback:w-fit @min-[640px]/playback:max-w-[calc(100%-1rem)]"
+      className="pointer-events-auto w-full rounded-t-2xl border-x shadow-lg max-w-lg"
       isDark={resolvedTheme === "dark"} speed={speed} zoom={fontSize / 13} minZoom={minFontSize / 13} maxZoom={maxFontSize / 13} accidentals={accidentals}
       onPlay={() => setSpeed((value) => value > 0 ? 0 : lastPlayingSpeedRef.current)}
       onSpeedDown={decreaseSpeed} onSpeedUp={() => setSpeed((value) => Math.min(MAX_AUTO_SCROLL_SPEED, value + AUTO_SCROLL_SPEED_STEP))}
@@ -125,7 +127,7 @@ export function TrackAutoScroll({ chartRef, playbackAreaRef, fontSize, minFontSi
       viewControls={<ChartViewSelect isDark={resolvedTheme === "dark"} vocals={vocals} onChange={onVocalsChange} />}
       songNavigation={songNavigation}
       diagramControls={!vocals ? instrumentOptions : null}
-      options={options}
+      displayKey={displayKey} keyOptions={options}
     />
   </ChartPlaybackDock>;
 }

@@ -1,4 +1,4 @@
-import { SongNavigation } from "@/components/shared/song-navigation";
+import { SongNavigationControl } from "@/components/shared/song-navigation";
 import { ScrollExit } from "@/app/setlists/_components/scroll-exit";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -42,7 +42,7 @@ export default async function BandSetListTrackPage({ params }: {
               }}
             />
           }
-        songNavigation={<SongNavigation previous={previousTrack ? { href: `/setlists/bands/${assignmentId}/tracks/${previousTrack.id}`, title: previousTrack.track.title } : undefined} next={nextTrack ? { href: `/setlists/bands/${assignmentId}/tracks/${nextTrack.id}`, title: nextTrack.track.title } : undefined} />}
+        songNavigation={{ previous: <SongNavigationControl direction="previous" song={previousTrack ? { href: `/setlists/bands/${assignmentId}/tracks/${previousTrack.id}`, title: previousTrack.track.title } : undefined} />, next: <SongNavigationControl direction="next" song={nextTrack ? { href: `/setlists/bands/${assignmentId}/tracks/${nextTrack.id}`, title: nextTrack.track.title } : undefined} /> }}
           title={item.track.title}
           artistName={item.track.artistName}
           setListTitle={item.setList.title}

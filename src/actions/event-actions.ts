@@ -42,6 +42,13 @@ export type AssignEventSetListGroupInput = {
 export type UpdateEventDetailsInput = {
   eventId: string;
   title: string;
+  schedule?: {
+    startDate: string;
+    endDate: string | null;
+    timezone: string;
+    place: string;
+    locationAddress: string;
+  };
 };
 
 export async function createNew(
@@ -215,7 +222,15 @@ export async function saveDetails(
   if (
     !isRecord(input) ||
     !isId(input.eventId) ||
-    typeof input.title !== "string"
+    typeof input.title !== "string" ||
+    (input.schedule !== undefined && (
+      !isRecord(input.schedule) ||
+      typeof input.schedule.startDate !== "string" ||
+      (input.schedule.endDate !== null && typeof input.schedule.endDate !== "string") ||
+      typeof input.schedule.timezone !== "string" ||
+      typeof input.schedule.place !== "string" ||
+      typeof input.schedule.locationAddress !== "string"
+    ))
   ) {
     return actionFailure("VALIDATION_ERROR", "The event details are invalid.");
   }
@@ -225,6 +240,7 @@ export async function saveDetails(
       eventId: input.eventId,
       ownerId: userId,
       title: input.title,
+      schedule: input.schedule ? { ...input.schedule, startDate: new Date(input.schedule.startDate), endDate: input.schedule.endDate ? new Date(input.schedule.endDate) : null } : undefined,
     });
     revalidateEvent(input.eventId);
     return actionSuccess(null);

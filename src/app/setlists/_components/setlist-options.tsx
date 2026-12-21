@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { SetListDetailsDrawer } from "./setlist-details-drawer";
+import { useEffect, useRef, useState } from "react";
 import { ShareLinkButton } from "@/components/shared/share-link-button";
 import { SaveSetListOffline } from "@/components/shared/offline/save-setlist-offline";
 import { offlineMenuActionClass } from "@/components/shared/offline/save-chart-offline";
@@ -11,14 +10,9 @@ import type { SetListDetailData } from "@/types/setlist";
 
 export function SetListOptions({ request, setList }: { request: OfflineSetListRequest; setList?: SetListDetailData }) {
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const handleEditOpenChange = useCallback((next: boolean): void => {
-    setEditing(next);
-    if (!next) triggerRef.current?.focus();
-  }, []);
 
   function close(): void {
     setOpen(false);
@@ -49,12 +43,11 @@ export function SetListOptions({ request, setList }: { request: OfflineSetListRe
     {open ? <div ref={panelRef} role="dialog" aria-label="Setlist options" tabIndex={-1} className="absolute right-0 top-full z-40 mt-2 w-52 rounded-xl border border-[#d9d9d9] bg-white p-1.5 shadow-xl dark:border-[#3a3a3f] dark:bg-[#242427]">
       {setList ? <>
         <Link href={`/setlists/${setList.id}/tracks`} onClick={close} className={offlineMenuActionClass}>Add tracks</Link>
-        <button type="button" onClick={() => { setOpen(false); setEditing(true); }} className={offlineMenuActionClass}>Edit</button>
+        <Link href={`/setlists/${setList.id}?edit=1`} onClick={close} className={offlineMenuActionClass}>Edit setlist</Link>
         <ShareLinkButton iconOnly={false} showIcon={false} path={`/setlists/${setList.id}`} title={`${setList.title} · ChordPH`} className={offlineMenuActionClass} />
       </> : null}
       <SaveSetListOffline request={request} onSaved={close} />
     </div> : null}
   </div>
-    {setList ? <SetListDetailsDrawer mode="edit" setList={setList} hideTrigger open={editing} onOpenChange={handleEditOpenChange} /> : null}
   </>;
 }

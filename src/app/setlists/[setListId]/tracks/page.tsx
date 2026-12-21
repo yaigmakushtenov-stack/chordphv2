@@ -17,7 +17,7 @@ export default async function BrowseSetListTracksPage({
   searchParams,
 }: {
   params: Promise<{ setListId: string }>;
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; returnTo?: string }>;
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
 
@@ -42,6 +42,7 @@ export default async function BrowseSetListTracksPage({
       <section className="flex flex-1 flex-col rounded-xl bg-white text-[#111] shadow-[0_1px_0_rgba(0,0,0,0.04)] lg:min-h-0 lg:overflow-hidden dark:bg-[#121214] dark:text-[#f5f5f5]">
         <SetListTrackBrowser
           initialQuery={query}
+          returnToEdit={queryValues.returnTo === "edit"}
           setListId={result.setList.id}
           setListTitle={result.setList.title}
           tracks={result.tracks}

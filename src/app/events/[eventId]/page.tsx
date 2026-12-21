@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
@@ -6,7 +7,7 @@ import { EventPlaylistEditor } from "@/app/events/_components/event-playlist-edi
 import { AppShell } from "@/components/shared/app-shell";
 import { BackLink } from "@/components/shared/back-link";
 import { Dashboard } from "@/components/shared/dashboard";
-import { NameDetailsDrawer } from "@/components/shared/name-details-drawer";
+import { EntityEditForm } from "@/components/shared/entity-edit-form";
 import { ShareLinkButton } from "@/components/shared/share-link-button";
 import { auth } from "@/lib/auth";
 import {
@@ -37,7 +38,9 @@ export const metadata: Metadata = {
 
 export default async function EventDetailPage({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ edit?: string }>;
   params: Promise<{ eventId: string }>;
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -59,6 +62,8 @@ export default async function EventDetailPage({
 
   const eventData = toEventDetailData(event);
   const canManageEvent = event.ownerId === session.user.id;
+  const editing = (await searchParams).edit === "1";
+  if (editing && !canManageEvent) notFound();
   const playlistOptions = toPlaylistOptions(setLists);
   const bandOptions = groupMemberships.map<EventBandOptionData>(
     (membership) => ({
@@ -79,25 +84,21 @@ export default async function EventDetailPage({
                 path={`/events/${event.id}`}
                 title={`${event.title} · ChordPH`}
               />
-              {canManageEvent ? (
-                <NameDetailsDrawer
-                  entity="event"
-                  id={event.id}
-                  name={event.title}
-                />
-              ) : null}
+              {canManageEvent && !editing ? <Link href={`/events/${event.id}?edit=1`} className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-semibold dark:border-zinc-700">Edit event</Link> : null}
             </div>
           </div>
         }
         eyebrow={`EVENT · ${formatDateTime(event.startDate, event.timezone)}`}
-        title={event.title}
+        title={editing ? "Edit event" : event.title}
         description={
           event.description ||
           `${event.place}${event.locationAddress ? `, ${event.locationAddress}` : ""}`
         }
       >
+        {editing ? <EntityEditForm entity="event" id={event.id} title={event.title} schedule={{ startDate: event.startDate.toISOString(), endDate: event.endDate?.toISOString() ?? null, timezone: event.timezone, place: event.place, locationAddress: event.locationAddress }} /> : null}
         <EventPlaylistEditor
-          canManage={canManageEvent}
+          canManage={canManageEvent && editing}
+          canEditSetLists={canManageEvent}
           event={eventData}
           playlistOptions={playlistOptions}
           bandOptions={bandOptions}

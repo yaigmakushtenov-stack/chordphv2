@@ -20,7 +20,9 @@ export const metadata: Metadata = {
 
 export default async function EditSetListTrackArrangementPage({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ returnTo?: string }>;
   params: Promise<{ setListId: string; setListTrackId: string }>;
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -30,6 +32,8 @@ export default async function EditSetListTrackArrangementPage({
   }
 
   const { setListId, setListTrackId } = await params;
+  const returnToEdit = (await searchParams).returnTo === "edit";
+  const editHref = `/setlists/${setListId}?edit=1`;
   const item = await SetListService.getSetListTrackArrangement(
     session.user.id,
     setListId,
@@ -46,13 +50,13 @@ export default async function EditSetListTrackArrangementPage({
       TrackService.listArtistNames(),
     ]);
     if (!track) notFound();
-    const returnHref = `/setlists/${setListId}/tracks/${setListTrackId}`;
+    const returnHref = returnToEdit ? editHref : `/setlists/${setListId}/tracks/${setListTrackId}`;
 
     return (
       <AppShell documentScroll focusMode>
         <Dashboard
           documentScroll
-          headerNavigation={<BackLink href={returnHref}>Back to arrangement</BackLink>}
+          headerNavigation={<BackLink href={returnHref}>{returnToEdit ? "Back to edit setlist" : "Back to arrangement"}</BackLink>}
           eyebrow="CUSTOM ARRANGEMENT"
           title="Edit custom arrangement"
           description="Changes apply only to this custom arrangement. The original track stays unchanged."
@@ -115,6 +119,7 @@ export default async function EditSetListTrackArrangementPage({
           setListTitle={item.setList.title}
           setListTrackId={item.id}
           trackTitle={item.track.title}
+          returnHref={returnToEdit ? editHref : undefined}
         />
       </Dashboard>
     </AppShell>

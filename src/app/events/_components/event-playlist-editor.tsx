@@ -25,6 +25,7 @@ import type {
 
 type EventPlaylistEditorProps = {
   canManage: boolean;
+  canEditSetLists: boolean;
   event: EventDetailData;
   playlistOptions: EventPlaylistOptionData[];
   bandOptions: EventBandOptionData[];
@@ -32,6 +33,7 @@ type EventPlaylistEditorProps = {
 
 export function EventPlaylistEditor({
   canManage,
+  canEditSetLists,
   event,
   playlistOptions,
   bandOptions,
@@ -39,7 +41,7 @@ export function EventPlaylistEditor({
   const router = useRouter();
   const [playlists, setPlaylists] = useState(event.playlists);
   const [isAddPlaylistOpen, setIsAddPlaylistOpen] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
+  const isEditing = canManage;
   const [draggedPlaylistId, setDraggedPlaylistId] = useState<string | null>(null);
   const addPlaylistRef = useRef<HTMLDivElement>(null);
   const addPlaylistDialogRef = useRef<HTMLDivElement>(null);
@@ -399,41 +401,17 @@ export function EventPlaylistEditor({
     });
   }
 
-  function handleEditingToggle(): void {
-    if (isEditing) {
-      handleDragCancel();
-    }
-
-    setIsEditing((current) => (canManage ? !current : current));
-  }
-
   return (
     <div className="grid gap-5">
       <section className="rounded-2xl border border-[#e4e4e4] bg-white dark:border-[#303034] dark:bg-[#171719]">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-[#e4e4e4] px-5 py-4 dark:border-[#303034]">
           <h2 className="min-w-0 text-[15px] font-bold">Event setlists</h2>
-          {canManage ? (
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={handleEditingToggle}
-              aria-label={isEditing ? "Done editing event setlists" : "Edit event setlists"}
-              title={isEditing ? "Done editing" : "Edit event setlists"}
-              className={`inline-flex size-9 items-center justify-center justify-self-end rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:opacity-50 ${
-                isEditing
-                  ? "bg-[#111] text-white hover:bg-[#2c2c2c] dark:bg-white dark:text-[#111] dark:hover:bg-[#e4e4e7]"
-                  : "border border-[#d9d9d9] hover:border-[#ed1746] hover:text-[#ed1746] dark:border-[#3a3a3f]"
-              }`}
-            >
-              {isEditing ? <DoneIcon /> : <PencilIcon />}
-            </button>
-          ) : null}
           <p className="col-span-2 text-[12px] text-[#717171] dark:text-[#a1a1aa]">
             {isEditing
-              ? "Drag the handle to arrange setlists, assign bands, or remove setlists from this event."
+              ? "Setlist links, band assignments and playing order save immediately. Unlinking does not delete the setlist."
               : canManage
                 ? "Setlists run from top to bottom."
-                : "Setlists assigned to your band are available for stage mode."}
+                : "Open a setlist in Stage view to follow its songs."}
           </p>
           {canManage && isEditing ? (
             <span
@@ -471,16 +449,16 @@ export function EventPlaylistEditor({
                   {index + 1}
                 </span>
                 <div className="min-w-0">
-                  {canManage ? (
+                  {canEditSetLists ? (
                     <Link
-                      href={`/setlists/${playlist.setListId}`}
+                      href={`/setlists/${playlist.setListId}${isEditing ? "?edit=1" : ""}`}
                       className="block min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746]"
                     >
                       <span className="block truncate text-[15px] font-bold hover:text-[#ed1746]">
                         {playlist.title}
                       </span>
                       <span className="mt-0.5 block truncate text-[12px] text-[#666] dark:text-[#b4b4bc]">
-                        {playlist.description || "No description"} ·{" "}
+                        {isEditing ? "Edit linked setlist · " : ""}{playlist.description || "No description"} ·{" "}
                         {playlist.trackCount}{" "}
                         {playlist.trackCount === 1 ? "track" : "tracks"}
                       </span>
@@ -527,7 +505,7 @@ export function EventPlaylistEditor({
                           handleBandChange(playlist.id, selectEvent)
                         }
                         disabled={isPending}
-                        className="h-9 w-full min-w-0 appearance-none rounded-full border border-[#d9d9d9] bg-white py-0 pl-3 pr-9 text-[12px] font-bold text-[#111] outline-none transition focus:border-[#ed1746] focus:ring-3 focus:ring-[#ed1746]/10 disabled:cursor-not-allowed disabled:opacity-55 dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-white dark:focus:border-[#ed1746]"
+                        className="h-9 w-full min-w-0 appearance-none rounded-full border border-[#d9d9d9] bg-white py-0 pl-3 pr-9 text-base font-bold text-[#111] outline-none transition focus:border-[#ed1746] focus:ring-3 focus:ring-[#ed1746]/10 disabled:cursor-not-allowed disabled:opacity-55 dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-white dark:focus:border-[#ed1746]"
                       >
                         <option value="">No band</option>
                         {bandOptions.map((band) => (
@@ -574,10 +552,11 @@ export function EventPlaylistEditor({
                           type="button"
                           disabled={isPending}
                           onClick={() => handleRemovePlaylist(playlist.id)}
-                          className="inline-flex size-9 items-center justify-center rounded-full text-[18px] text-[#777] transition hover:bg-[#fff0f3] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-40 dark:text-[#a1a1aa] dark:hover:bg-[#3a111d]"
-                          aria-label={`Remove ${playlist.title}`}
+                          className="inline-flex h-9 items-center justify-center rounded-full px-2 text-xs font-semibold text-[#777] transition hover:bg-[#fff0f3] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-40 dark:text-[#a1a1aa] dark:hover:bg-[#3a111d]"
+                          aria-label={`Unlink ${playlist.title} from this event`}
+                          title="Unlink from event"
                         >
-                          x
+                          Unlink
                         </button>
                       </>
                     ) : null}
@@ -682,40 +661,7 @@ function DragHandleIcon() {
   );
 }
 
-function PencilIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      className="size-3.5"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m4 20 4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20Z" />
-      <path d="m14.5 6.5 3 3" />
-    </svg>
-  );
-}
 
-function DoneIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      className="size-3.5"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m5 12 4 4L19 6" />
-    </svg>
-  );
-}
 
 function movePlaylistToTarget(
   playlists: EventPlaylistData[],

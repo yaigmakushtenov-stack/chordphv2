@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { SetListEditor } from "@/app/setlists/_components/setlist-editor";
+import { EntityEditForm } from "@/components/shared/entity-edit-form";
 import { AppShell } from "@/components/shared/app-shell";
 import { BackLink } from "@/components/shared/back-link";
 import { Dashboard } from "@/components/shared/dashboard";
@@ -25,7 +26,9 @@ export const metadata: Metadata = {
 
 export default async function SetListPage({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ edit?: string }>;
   params: Promise<{ setListId: string }>;
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -44,6 +47,7 @@ export default async function SetListPage({
     notFound();
   }
 
+  const editing = (await searchParams).edit === "1";
   const data: SetListDetailData = {
     id: setList.id,
     title: setList.title,
@@ -98,22 +102,23 @@ export default async function SetListPage({
         documentScroll
         headerNavigation={
           <div className="flex items-center justify-between gap-3">
-            <BackLink href="/setlists">All setlists</BackLink>
-            <SetListOptions request={{ kind: "personal", id: data.id }} setList={data} />
+            <BackLink href={editing ? `/setlists/${data.id}` : "/setlists"}>{editing ? "Back to setlist" : "All setlists"}</BackLink>
+            {!editing ? <SetListOptions request={{ kind: "personal", id: data.id }} setList={data} /> : null}
           </div>
         }
-        title={data.title}
+        title={editing ? "Edit setlist" : data.title}
         compactTitle
         titleAction={
-          data.tracks.some((track) => track.trackId) ? (
+          !editing && data.tracks.some((track) => track.trackId) ? (
             <Link href={`/setlists/${data.id}/stage`} aria-label={`Open ${data.title} in stage view`} title="Stage view · Medley" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ed1746] text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746]">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-4"><path d="M8 4v16l13-8Z" /></svg>
             </Link>
           ) : null
         }
       >
-        <SetListEditor key={`${data.updatedAt}:${data.tracks.map((track) => track.id).join(",")}`} setList={data}
-          emptyAction={<Link href={`/setlists/${data.id}/tracks`} className="inline-flex h-10 items-center justify-center rounded-full bg-[#ed1746] px-5 text-[12px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746]">+ Add tracks</Link>}
+        {editing ? <div className="mb-5 grid gap-4"><p className="text-sm text-zinc-600 dark:text-zinc-300">Changes to this setlist also affect events and bands that use it. Song actions save immediately; Cancel only discards unsaved name and description changes.</p><EntityEditForm entity="setlist" id={data.id} title={data.title} description={data.description ?? ""} /><Link href={`/setlists/${data.id}/tracks?returnTo=edit`} className="w-fit rounded-full bg-[#ed1746] px-4 py-2.5 text-sm font-semibold text-white">+ Add songs</Link></div> : null}
+        <SetListEditor isEditing={editing} key={`${data.updatedAt}:${data.tracks.map((track) => track.id).join(",")}`} setList={data}
+          emptyAction={editing ? null : <Link href={`/setlists/${data.id}/tracks`} className="inline-flex h-10 items-center justify-center rounded-full bg-[#ed1746] px-5 text-[12px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746]">+ Add tracks</Link>}
         />
       </Dashboard>
     </AppShell>

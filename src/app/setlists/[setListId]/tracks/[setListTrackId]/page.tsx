@@ -1,4 +1,4 @@
-import { SongNavigation } from "@/components/shared/song-navigation";
+import { SongNavigationControl } from "@/components/shared/song-navigation";
 import { ScrollExit } from "@/app/setlists/_components/scroll-exit";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -88,7 +88,7 @@ export default async function SetListTrackArrangementPage({
   return (
     <AppShell>
       <AnnotationViewer
-        songNavigation={<SongNavigation previous={previousTrack ? { href: `/setlists/${setListId}/tracks/${previousTrack.id}`, title: previousTrack.track.title } : undefined} next={nextTrack ? { href: `/setlists/${setListId}/tracks/${nextTrack.id}`, title: nextTrack.track.title } : undefined} />}
+        songNavigation={{ previous: <SongNavigationControl direction="previous" song={previousTrack ? { href: `/setlists/${setListId}/tracks/${previousTrack.id}`, title: previousTrack.track.title } : undefined} />, next: <SongNavigationControl direction="next" song={nextTrack ? { href: `/setlists/${setListId}/tracks/${nextTrack.id}`, title: nextTrack.track.title } : undefined} /> }}
         mediaLinkConfiguration={getMediaLinkConfiguration()}
         quickAddSetLists={quickAddSetLists}
         setListContext={{

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Dashboard } from "@/components/shared/dashboard";
-import { NameDetailsDrawer } from "@/components/shared/name-details-drawer";
 
 type EventLibraryItem = {
   id: string;
@@ -24,7 +23,6 @@ type EventLibraryProps = {
 
 export function EventLibrary({ items }: EventLibraryProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isManaging, setIsManaging] = useState(false);
   const [sortMode, setSortMode] = useState<"soonest" | "latest" | "az">(
     "soonest",
   );
@@ -85,7 +83,7 @@ export function EventLibrary({ items }: EventLibraryProps) {
         <div ref={menuRef} className="relative">
           <button
             type="button"
-            aria-label="Manage and sort events"
+            aria-label="Create and sort events"
             aria-haspopup="menu"
             aria-expanded={isMenuOpen}
             onClick={() => setIsMenuOpen((current) => !current)}
@@ -108,20 +106,6 @@ export function EventLibrary({ items }: EventLibraryProps) {
               >
                 New Event
               </Link>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setIsManaging((current) => !current);
-                  setIsMenuOpen(false);
-                }}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[12px] font-bold transition hover:bg-[#f4f4f4] focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:hover:bg-[#2a2a2e]"
-              >
-                Edit or delete
-                <span className="text-[#ed1746]">
-                  {isManaging ? "On" : "Off"}
-                </span>
-              </button>
               <div className="my-1 border-t border-[#e8e8e8] dark:border-[#343438]" />
               <p className="px-3 py-1 text-[10px] font-black uppercase tracking-[0.13em] text-[#777] dark:text-[#a1a1aa]">
                 Sort order
@@ -191,13 +175,7 @@ export function EventLibrary({ items }: EventLibraryProps) {
                     </span>
                   </Link>
                   {item.isOwner ? (
-                    <div className={isManaging ? "shrink-0" : "hidden shrink-0 lg:block"}>
-                      <NameDetailsDrawer
-                        entity="event"
-                        id={item.id}
-                        name={item.title}
-                      />
-                    </div>
+                    <Link href={`/events/${item.id}?edit=1`} aria-label={`Edit event ${item.title}`} className="shrink-0 self-center rounded-full border border-zinc-300 px-3 py-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-zinc-700">Edit</Link>
                   ) : null}
                 </div>
               ))}

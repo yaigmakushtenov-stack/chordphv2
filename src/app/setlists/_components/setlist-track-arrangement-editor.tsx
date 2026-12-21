@@ -16,6 +16,7 @@ type SetListTrackArrangementEditorProps = {
   setListTitle: string;
   setListTrackId: string;
   trackTitle: string;
+  returnHref?: string;
 };
 
 export function SetListTrackArrangementEditor({
@@ -25,6 +26,7 @@ export function SetListTrackArrangementEditor({
   setListTitle,
   setListTrackId,
   trackTitle,
+  returnHref,
 }: SetListTrackArrangementEditorProps) {
   const router = useRouter();
   const [arrangement, setArrangement] = useState(initialArrangement);
@@ -56,7 +58,7 @@ export function SetListTrackArrangementEditor({
       }
 
       showToast({ title: "Arrangement saved", tone: "success" });
-      router.push(`/setlists/${setListId}/tracks/${setListTrackId}`);
+      router.push(returnHref ?? `/setlists/${setListId}/tracks/${setListTrackId}`);
     });
   }
 
@@ -147,7 +149,7 @@ export function SetListTrackArrangementEditor({
             value={arrangement.lyricsAndChords}
             wrap="off"
             onChange={(event) => update("lyricsAndChords", event.target.value)}
-            className="mt-1.5 min-h-[480px] w-full resize-y overflow-auto rounded-xl border border-[#dedede] bg-[#fafafa] p-4 font-mono text-[13px] leading-6 outline-none transition [tab-size:4] focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023]"
+            className="mt-1.5 min-h-[480px] w-full resize-y overflow-auto rounded-xl border border-[#dedede] bg-[#fafafa] p-4 font-mono text-base sm:text-[13px] leading-6 outline-none transition [tab-size:4] focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023]"
           />
         </Field>
       </section>
@@ -167,7 +169,7 @@ export function SetListTrackArrangementEditor({
 
       <footer className="flex flex-wrap justify-end gap-2 rounded-2xl border border-[#e4e4e4] bg-white p-4 dark:border-[#303034] dark:bg-[#171719]">
         <Link
-          href={`/setlists/${setListId}`}
+          href={returnHref ?? `/setlists/${setListId}`}
           className="inline-flex h-11 items-center rounded-full border border-[#d9d9d9] px-5 text-[12px] font-bold transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f]"
         >
           Cancel
@@ -203,4 +205,4 @@ function parseOptionalInteger(value: string): number | null {
 }
 
 const fieldClassName =
-  "mt-1.5 h-11 w-full rounded-xl border border-[#dedede] bg-white px-3 text-[13px] outline-none transition focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023]";
+  "mt-1.5 h-11 w-full rounded-xl border border-[#dedede] bg-white px-3 text-base sm:text-[13px] outline-none transition focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023]";

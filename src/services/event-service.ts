@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isEventTimeZone } from "@/lib/music/event-wall-time";
+
 import {
   GroupMembershipStatus,
   GroupRole,
@@ -647,13 +649,29 @@ export async function updateEventDetails(input: {
   eventId: string;
   ownerId: string;
   title: string;
+  schedule?: { startDate: Date; endDate: Date | null; timezone: string; place: string; locationAddress: string };
 }): Promise<void> {
+  const schedule = input.schedule;
+  const startDate = schedule ? requireDate(schedule.startDate, "startDate") : undefined;
+  const endDate = schedule ? optionalDate(schedule.endDate, "endDate") : undefined;
+  const timezone = schedule ? requireText(schedule.timezone, "timezone", MAX_TIMEZONE_LENGTH) : undefined;
+  if (endDate && startDate && endDate <= startDate) throw new EventServiceError("INVALID_INPUT", "End date must be after the start date.");
+  if (timezone && !isEventTimeZone(timezone)) throw new EventServiceError("INVALID_INPUT", "Choose a valid timezone, such as Asia/Manila.");
   const result = await prisma.event.updateMany({
     where: {
       id: requireId(input.eventId, "eventId"),
       ownerId: requireId(input.ownerId, "ownerId"),
     },
-    data: { title: requireText(input.title, "title", MAX_EVENT_TITLE_LENGTH) },
+    data: {
+      title: requireText(input.title, "title", MAX_EVENT_TITLE_LENGTH),
+      ...(schedule ? {
+        startDate,
+        endDate,
+        timezone,
+        place: requireText(schedule.place, "place", MAX_LOCATION_TEXT_LENGTH),
+        locationAddress: optionalText(schedule.locationAddress, "locationAddress", MAX_LOCATION_TEXT_LENGTH),
+      } : {}),
+    },
   });
 
   if (result.count === 0) {

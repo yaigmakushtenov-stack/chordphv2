@@ -1,5 +1,7 @@
 "use client";
 
+import type { ChartSongNavigation } from "@/components/shared/chart-playback-toolbar";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -57,7 +59,7 @@ export function AnnotationViewer({
   setListContext,
   track,
 }: {
-  songNavigation?: ReactNode;
+  songNavigation?: ChartSongNavigation;
   autoScroll?: boolean;
   canDeleteChordChart?: boolean;
   mediaLinkConfiguration: MediaLinkConfiguration;

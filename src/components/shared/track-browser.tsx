@@ -12,6 +12,7 @@ import type { TrackBrowseItemData } from "@/types/track";
 type SetListContext = {
   id: string;
   title: string;
+  returnToEdit?: boolean;
 };
 
 type TrackBrowserProps = {
@@ -55,7 +56,7 @@ export function TrackBrowser({
     return true;
   });
   const clearSearchHref = setList
-    ? `/setlists/${setList.id}/tracks`
+    ? `/setlists/${setList.id}/tracks${setList.returnToEdit ? "?returnTo=edit" : ""}`
     : "/browse";
 
   useEffect(() => {
@@ -118,7 +119,7 @@ export function TrackBrowser({
       <header className="shrink-0 border-b border-[#ececec] px-4 pb-3 pt-4 sm:px-6 dark:border-[#29292c]">
         {setList ? (
           <div className="mb-4">
-            <BackLink href={`/setlists/${setList.id}`}>{setList.title}</BackLink>
+            <BackLink href={`/setlists/${setList.id}${setList.returnToEdit ? "?edit=1" : ""}`}>{setList.returnToEdit ? "Back to edit setlist" : setList.title}</BackLink>
           </div>
         ) : null}
         <div className="flex min-w-0 items-center gap-3">
@@ -141,6 +142,7 @@ export function TrackBrowser({
           onSubmit={() => setIsSuggestionsOpen(false)}
           className="relative mt-4 min-w-0"
         >
+          {setList?.returnToEdit ? <input type="hidden" name="returnTo" value="edit" /> : null}
           <label className="relative block min-w-0">
             <span className="sr-only">
               Search tracks. Press Enter to view all results.
