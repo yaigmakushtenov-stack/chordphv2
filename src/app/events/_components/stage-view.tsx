@@ -5,6 +5,8 @@ import {
   memo,
   useCallback,
   useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -140,6 +142,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   const [syncMode, setSyncMode] = useState<StageSyncMode>(isLocal ? "unsynced" : "synced");
   const [lockState, setLockState] = useState<StageSyncLockState>("free");
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const scrollTrace = useStageScrollTrace(scrollerRef);
   useStageTouchScrolling();
   useChartPinchZoom(scrollerRef, chartZoom, MIN_STAGE_ZOOM, MAX_STAGE_ZOOM, STAGE_ZOOM_STEP, setChartZoom);
@@ -342,10 +345,10 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         remoteScrollFrameRef.current = null;
         isApplyingRemoteScrollRef.current = true;
         markProgrammaticScroll(programmaticScrollIgnoreUntilRef);
-        if (scrollTrace.current && position && scrollerRef.current && sectionRefs.current.has(position.sectionId)) scrollTrace.current.recordWrite("remote");
+        if (scrollTrace.current && position && scrollerRef.current && layoutMetricsRef.current.some((item) => item.id === position.sectionId)) scrollTrace.current.recordWrite("remote");
         scrollToStagePosition(
           position,
-          sectionRefs.current,
+          layoutMetricsRef.current,
           scrollerRef.current,
           getLatencyCompensationPx(nextScrollSpeed, sentAt),
         );
@@ -415,6 +418,17 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
     userId: playlist.currentUser.id,
   });
 
+  const [layoutRevision, setLayoutRevision] = useState(0);
+  const layout = useMemo(
+    () => ({ tracks, chartZoom, stageDisplayMode, layoutRevision }),
+    [tracks, chartZoom, stageDisplayMode, layoutRevision],
+  );
+  const [trackWindow, setTrackWindow] = useState<{
+    layout: typeof layout;
+    heights: Map<string, number>;
+    nearby: Set<string>;
+  } | null>(null);
+
   const rebuildStageLayoutMetrics = useCallback(() => {
     layoutMetricsRef.current = tracks.flatMap((track) =>
       track.sections.flatMap<StageSectionMetric>((section) => {
@@ -424,6 +438,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
           return [];
         }
 
+        const top = sectionElement.offsetTop;
         const lineMetrics = section.lines.flatMap<StageLineMetric>((line) => {
           const lineElement = lineRefs.current.get(line.id);
 
@@ -433,7 +448,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
 
           return {
             ...line,
-            top: lineElement.offsetTop,
+            top: top + lineElement.offsetTop,
           };
         });
 
@@ -441,7 +456,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
           ...section,
           height: Math.max(sectionElement.offsetHeight, 1),
           lines: lineMetrics,
-          top: sectionElement.offsetTop,
+          top,
         };
       }),
     );
@@ -500,50 +515,61 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
     );
   }, [publishStageState, scrollSpeed]);
 
-  useEffect(() => {
-    rebuildStageLayoutMetrics();
-    updateStagePosition();
-  }, [rebuildStageLayoutMetrics, stageDisplayMode, updateStagePosition]);
+  const refreshPosition = useEffectEvent(() => updateStagePosition());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const scroller = scrollerRef.current;
+    const list = listRef.current;
+    if (!scroller || !list) return;
 
-    if (!scroller) {
-      return;
-    }
+    rebuildStageLayoutMetrics();
+    refreshPosition();
 
-    let frameId: number | null = null;
-    const scheduleMetricsRebuild = () => {
-      if (frameId !== null) {
-        cancelAnimationFrame(frameId);
+    const width = list.clientWidth;
+    const height = list.offsetHeight;
+    const viewportHeight = scroller.clientHeight;
+    const resizeObserver = new ResizeObserver(() => {
+      if (width !== list.clientWidth || height !== list.offsetHeight ||
+          viewportHeight !== scroller.clientHeight) {
+        resizeObserver.disconnect();
+        setLayoutRevision((revision) => revision + 1);
       }
-
-      frameId = requestAnimationFrame(() => {
-        frameId = null;
-        rebuildStageLayoutMetrics();
-        updateStagePosition();
-      });
-    };
-    const resizeObserver = new ResizeObserver(scheduleMetricsRebuild);
-
+    });
     resizeObserver.observe(scroller);
+    resizeObserver.observe(list);
 
-    for (const sectionElement of sectionRefs.current.values()) {
-      resizeObserver.observe(sectionElement);
+    if (tracks.length < 4 || !viewportHeight || !window.IntersectionObserver) {
+      return () => resizeObserver.disconnect();
     }
 
-    window.addEventListener("resize", scheduleMetricsRebuild);
-    scheduleMetricsRebuild();
+    const articles = list.querySelectorAll<HTMLElement>("[data-stage-track-id]");
+    const heights = new Map<string, number>();
+    const nearby = new Set<string>();
+    let disposed = false;
+    const observer = new IntersectionObserver((entries) => {
+      if (disposed) return;
+      for (const entry of entries) {
+        const id = entry.target.getAttribute("data-stage-track-id");
+        if (!id) continue;
+        if (entry.isIntersecting) nearby.add(id);
+        else nearby.delete(id);
+      }
+      setTrackWindow({ layout, heights, nearby: new Set(nearby) });
+    }, { root: scroller, rootMargin: `${viewportHeight * 2}px 0px` });
+
+    for (const article of articles) {
+      const id = article.dataset.stageTrackId;
+      if (!id) continue;
+      heights.set(id, article.getBoundingClientRect().height);
+      observer.observe(article);
+    }
 
     return () => {
-      if (frameId !== null) {
-        cancelAnimationFrame(frameId);
-      }
-
+      disposed = true;
+      observer.disconnect();
       resizeObserver.disconnect();
-      window.removeEventListener("resize", scheduleMetricsRebuild);
     };
-  }, [rebuildStageLayoutMetrics, stageDisplayMode, updateStagePosition]);
+  }, [layout, rebuildStageLayoutMetrics, tracks]);
 
   useEffect(() => {
     if (scrollSpeed <= 0) {
@@ -608,7 +634,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
 
   function jumpToSection(sectionId: string): void {
     const scroller = scrollerRef.current;
-    const section = sectionRefs.current.get(sectionId);
+    const section = layoutMetricsRef.current.find((item) => item.id === sectionId);
 
     if (!scroller || !section) {
       return;
@@ -617,7 +643,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
     scrollTrace.current?.recordWrite("jump");
     scroller.scrollTo({
       behavior: "smooth",
-      top: Math.max(0, section.offsetTop - scroller.clientHeight * 0.18),
+      top: Math.max(0, section.top - scroller.clientHeight * 0.18),
     });
     if (syncMode === "synced" && lockState === "locked") {
       setLockState("free");
@@ -778,45 +804,55 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
           tabIndex={-1}
           className="min-h-0 touch-pan-y overscroll-contain overflow-x-hidden overflow-y-auto px-0 pb-[42vh] sm:px-8 lg:px-12"
         >
-          <div className="mx-auto grid max-w-[980px] gap-2">
+          <div ref={listRef} className="mx-auto grid max-w-[980px] gap-2">
             {tracks.length ? (
-              tracks.map((track) => (
-                <article
-                  key={track.setListTrackId}
-                  className="grid min-w-0 gap-2"
-                  data-stage-track-id={track.setListTrackId}
-                >
-                  <StageTrackHeader isDark={isDark} track={track} navigatorOpen={isNavigatorOpen} onOpenSections={() => setIsNavigatorOpen((open) => !open)} />
-                  {track.isAvailable && track.sections.length ? (
-                    <StageSongChart
-                      sections={track.sections}
-                      lyricsOnly={stageInstrument === "vocals"}
-                      activeSectionIds={track.setListTrackId === activeSetListTrackId ? activeSections : NO_ACTIVE_SECTIONS}
-                      fontSize={`clamp(${13 * chartZoom}px, ${3.2 * chartZoom}vw, ${28 * chartZoom}px)`}
-                      theme={isDark ? "dark" : "light"}
-                      onSectionElement={bindStageSection}
-                      onLineElement={bindStageLines}
-                      renderChord={renderStageChord}
-                    />
-                  ) : (
-                    <div
-                      className={`rounded-lg border border-dashed px-5 py-12 text-center ${
-                        isDark
-                          ? "border-[#343740] text-[#a9a59d]"
-                          : "border-[#d8d3c8] text-[#666]"
-                      }`}
-                    >
-                      <h2 className="text-[16px] font-bold">
-                        No stage chart available
-                      </h2>
-                      <p className="mt-2 text-[13px]">
-                        This track needs lyrics and chords before it can be
-                        played here.
-                      </p>
-                    </div>
-                  )}
-                </article>
-              ))
+              tracks.map((track) => {
+                const id = track.setListTrackId;
+                const placeholderHeight = trackWindow?.layout === layout &&
+                  !trackWindow.nearby.has(id) && id !== activeSetListTrackId
+                  ? trackWindow.heights.get(id)
+                  : undefined;
+                if (placeholderHeight) {
+                  return <article key={id} data-stage-track-id={id} aria-hidden="true" style={{ height: placeholderHeight }} />;
+                }
+                return (
+                  <article
+                    key={track.setListTrackId}
+                    className="grid min-w-0 gap-2"
+                    data-stage-track-id={track.setListTrackId}
+                  >
+                    <StageTrackHeader isDark={isDark} track={track} navigatorOpen={isNavigatorOpen} onOpenSections={() => setIsNavigatorOpen((open) => !open)} />
+                    {track.isAvailable && track.sections.length ? (
+                      <StageSongChart
+                        sections={track.sections}
+                        lyricsOnly={stageInstrument === "vocals"}
+                        activeSectionIds={track.setListTrackId === activeSetListTrackId ? activeSections : NO_ACTIVE_SECTIONS}
+                        fontSize={`clamp(${13 * chartZoom}px, ${3.2 * chartZoom}vw, ${28 * chartZoom}px)`}
+                        theme={isDark ? "dark" : "light"}
+                        onSectionElement={bindStageSection}
+                        onLineElement={bindStageLines}
+                        renderChord={renderStageChord}
+                      />
+                    ) : (
+                      <div
+                        className={`rounded-lg border border-dashed px-5 py-12 text-center ${
+                          isDark
+                            ? "border-[#343740] text-[#a9a59d]"
+                            : "border-[#d8d3c8] text-[#666]"
+                        }`}
+                      >
+                        <h2 className="text-[16px] font-bold">
+                          No stage chart available
+                        </h2>
+                        <p className="mt-2 text-[13px]">
+                          This track needs lyrics and chords before it can be
+                          played here.
+                        </p>
+                      </div>
+                    )}
+                  </article>
+                );
+              })
             ) : (
               <div
                 className={`rounded-lg border border-dashed px-5 py-16 text-center ${
@@ -1405,7 +1441,7 @@ function normalizeStagePosition(position: StageRuntimePosition | null): StageRun
 
 function scrollToStagePosition(
   position: StageRuntimePosition | null,
-  sectionElements: Map<string, HTMLElement>,
+  sections: readonly StageSectionMetric[],
   scroller: HTMLDivElement | null,
   leadOffsetPx = 0,
 ): void {
@@ -1413,7 +1449,7 @@ function scrollToStagePosition(
     return;
   }
 
-  const section = sectionElements.get(position.sectionId);
+  const section = sections.find((item) => item.id === position.sectionId);
 
   if (!section) {
     return;
@@ -1423,8 +1459,8 @@ function scrollToStagePosition(
     behavior: "auto",
     top: Math.max(
       0,
-      section.offsetTop +
-        section.offsetHeight * position.sectionProgressRatio -
+      section.top +
+        section.height * position.sectionProgressRatio -
         scroller.clientHeight * 0.32 +
         leadOffsetPx,
     ),
