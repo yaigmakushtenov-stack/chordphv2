@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { AutoScrollSpeedControls } from "@/components/shared/auto-scroll-speed-controls";
 import { getChordRootPitch, transposeChord, type AccidentalPreference } from "@/lib/chords/chord-pro";
 import { MUSICAL_KEYS } from "@/lib/music/track-options";
+import styles from "./chart-playback-toolbar.module.css";
 
 export function ChartPlaybackDock({ areaRef, dockRef, children }: { areaRef: RefObject<HTMLElement | null>; dockRef?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const [bounds, setBounds] = useState<{ left: number; width: number } | null>(null);
@@ -65,8 +66,8 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const surface = isDark ? "border-[#343740] bg-[#17191f] text-[#f5f3ed]" : "border-[#d8d3c8] bg-white text-[#151515]";
-  const control = "flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-1 text-xs font-bold hover:bg-current/5 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ed1746]";
-  const panelButton = `${control} border ${surface}`;
+  const control = "flex h-11 min-w-0 items-center justify-center gap-1 px-1 text-xs font-bold";
+  const panelButton = control;
   const panelTitle = panel === "key" ? "Song key" : panel === "scroll" ? "Auto-scroll" : "Chart display";
 
   function closePanel(): void {
@@ -98,14 +99,14 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
   }, [panel]);
 
   function trigger(kind: NonNullable<typeof panel>, label: string, column: string, children: ReactNode) {
-    return <button type="button" aria-label={label} aria-controls={panel === kind ? panelId : undefined} aria-expanded={panel === kind} className={`row-start-1 ${column} ${control} ${panel === kind ? "bg-[#ed1746]/10" : ""}`} onClick={(event) => {
+    return <button type="button" aria-label={label} aria-controls={panel === kind ? panelId : undefined} aria-expanded={panel === kind} className={`row-start-1 ${column} ${control} ${styles.button} ${kind === "scroll" ? styles.primary : ""}`} onClick={(event) => {
       triggerRef.current = event.currentTarget;
       setPanel((active) => active === kind ? null : kind);
     }}>{children}</button>;
   }
 
-  return <div ref={rootRef} className={`relative min-w-0 border-t px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 ${isDark ? "border-[#23252a] bg-[#111216] text-[#f5f3ed]" : "border-[#dedbd2] bg-[#fffdf8] text-[#151515]"} ${className}`}>
-    {panel ? <div id={panelId} ref={panelRef} tabIndex={-1} role="region" aria-label={panelTitle} className={`slide-up-panel absolute bottom-full left-2 right-2 z-50 mb-2 grid max-h-[max(3rem,min(28rem,calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))))] gap-3 overflow-y-auto rounded-2xl border p-3 shadow-2xl outline-none sm:left-1/2 sm:right-auto sm:w-[min(24rem,calc(100cqw-1rem))] sm:-translate-x-1/2 ${surface}`}>
+  return <div ref={rootRef} data-theme={isDark ? "dark" : "light"} className={`${styles.toolbar} relative min-w-0 border-t px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 ${isDark ? "border-[#23252a] bg-[#111216] text-[#f5f3ed]" : "border-[#dedbd2] bg-[#fffdf8] text-[#151515]"} ${className}`}>
+    {panel ? <div id={panelId} ref={panelRef} tabIndex={-1} role="region" aria-label={panelTitle} className={`${styles.panel} slide-up-panel absolute bottom-full left-2 right-2 z-50 mb-2 grid max-h-[max(3rem,min(28rem,calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))))] gap-3 overflow-y-auto rounded-2xl border p-3 shadow-2xl outline-none sm:left-1/2 sm:right-auto sm:w-[min(24rem,calc(100cqw-1rem))] sm:-translate-x-1/2 ${surface}`}>
       <div className="flex items-center justify-between gap-2"><span className="font-bold">{panelTitle}</span><button type="button" aria-label={`Close ${panelTitle.toLowerCase()}`} onClick={closePanel} className={`${panelButton} w-11 text-lg`}>&times;</button></div>
       {panel === "key" ? <>
         <div className="flex flex-wrap items-center gap-2">
@@ -115,10 +116,10 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
         <p className="text-xs opacity-70">Tap the key to choose a key or reset transposition.</p>
         {typeof keyOptions === "function" ? keyOptions(closePanel) : keyOptions}
       </> : panel === "scroll" ? <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-pressed={speed > 0} onClick={onPlay} className={`${panelButton} px-3`}>{speed > 0 ? "Pause auto-scroll" : "Start auto-scroll"}</button>
+        <button type="button" aria-pressed={speed > 0} onClick={onPlay} className={`${panelButton} ${styles.primary} px-3`}>{speed > 0 ? "Pause auto-scroll" : "Start auto-scroll"}</button>
         <AutoScrollSpeedControls speed={speed} isDark={isDark} onDecrease={onSpeedDown} onIncrease={onSpeedUp} />
       </div> : <>
-        <div role="group" aria-label="Chart font size controls" className={`inline-flex h-11 w-fit items-center overflow-hidden rounded-xl border ${surface}`}>
+        <div role="group" aria-label="Chart font size controls" className={`${styles.group} w-fit`}>
           <button type="button" aria-label="Decrease chart font size" disabled={zoom <= minZoom} onClick={onZoomOut} className={`${control} w-11 disabled:opacity-40`}><ZoomIcon /></button>
           <span className="min-w-14 text-center text-xs font-bold tabular-nums">{Math.round(zoom * 100)}%</span>
           <button type="button" aria-label="Increase chart font size" disabled={zoom >= maxZoom} onClick={onZoomIn} className={`${control} w-11 disabled:opacity-40`}><ZoomIcon plus /></button>
@@ -128,15 +129,15 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
       </>}
     </div> : null}
     <div role="group" aria-label="Chart playback toolbar" className={`mx-auto grid w-full max-w-lg items-center gap-1 ${songNavigation ? "grid-cols-5" : "grid-cols-3"}`}>
-      {songNavigation ? <div className="col-start-1 row-start-1 [&>*]:flex [&>*]:h-11 [&>*]:w-full [&>*]:items-center [&>*]:justify-center [&>*]:gap-1 [&>*]:rounded-xl [&>*]:text-xs [&>*]:font-bold">{songNavigation.previous}</div> : null}
+      {songNavigation ? <div className={`${styles.slot} col-start-1 row-start-1 text-xs`}>{songNavigation.previous}</div> : null}
       {trigger("key", `Change song key${displayKey ? `, current key ${displayKey}` : ""}`, songNavigation ? "col-start-2" : "col-start-1", <>Key <span className="truncate text-[#b31235] dark:text-[#ff7492]">{displayKey || "·"}</span></>)}
-      {trigger("scroll", speed > 0 ? `Auto-scroll speed ${speed}, settings` : "Auto-scroll settings", songNavigation ? "col-start-3" : "col-start-2", <>Scroll{speed > 0 ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[#ed1746]" /> : null}</>)}
+      {trigger("scroll", speed > 0 ? `Auto-scroll speed ${speed}, settings` : "Auto-scroll settings", songNavigation ? "col-start-3" : "col-start-2", <><span aria-hidden="true" className="shrink-0">{speed > 0 ? "❚❚" : "▶"}</span> Scroll</>)}
       {trigger("display", "Chart size and display", songNavigation ? "col-start-4" : "col-start-3", <span className="text-base">Aa</span>)}
-      {songNavigation ? <div className="col-start-5 row-start-1 [&>*]:flex [&>*]:h-11 [&>*]:w-full [&>*]:items-center [&>*]:justify-center [&>*]:gap-1 [&>*]:rounded-xl [&>*]:text-xs [&>*]:font-bold">{songNavigation.next}</div> : null}
+      {songNavigation ? <div className={`${styles.slot} col-start-5 row-start-1 text-xs`}>{songNavigation.next}</div> : null}
     </div>
   </div>;
 }
-export function ChartTransposeControls({ value, displayKey, originalKey, onChange, disabled = false, isDark }: { value: number; displayKey: string; originalKey?: string; onChange: (value: number, key?: string) => void; disabled?: boolean; isDark: boolean }) {
+export function ChartTransposeControls({ value, displayKey, originalKey, onChange, disabled = false }: { value: number; displayKey: string; originalKey?: string; onChange: (value: number, key?: string) => void; disabled?: boolean; isDark: boolean }) {
   const sharpKeys = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const flatKeys = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
   const normalizedKey = transposeChord(displayKey, 0, "sharps");
@@ -148,11 +149,11 @@ export function ChartTransposeControls({ value, displayKey, originalKey, onChang
   const resetKey = originalKey || transposeChord(displayKey, -value, displayKey.includes("b") ? "flats" : "sharps");
   const buttonClass = "flex h-full w-9 shrink-0 items-center justify-center font-bold transition hover:bg-[#ed1746] hover:text-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ed1746] disabled:opacity-40";
   return <div className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold @min-[640px]/playback:*:h-11">
-    <div role="group" aria-label="Transpose controls" className={`inline-flex h-11 shrink-0 items-center overflow-hidden rounded-full border ${isDark ? "border-[#343740] bg-[#202023]" : "border-[#d8d3c8] bg-white"}`}>
+    <div role="group" aria-label="Transpose controls" className={`${styles.group} shrink-0`}>
       <button type="button" disabled={disabled || value <= -12} aria-label="Transpose down one semitone" onClick={() => onChange(value - 1)} className={buttonClass}>−</button>
-      <div className={`relative grid w-12 shrink-0 place-items-center self-stretch has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-inset has-[:focus-visible]:outline-[#ed1746] ${isDark ? "text-[#ff7492]" : "text-[#c61039]"}`}>
+      <div data-key-field className={`relative grid w-12 shrink-0 place-items-center self-stretch has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-inset has-[:focus-visible]:outline-[#ed1746] text-current`}>
         <span aria-hidden="true" className="pointer-events-none">{displayKey || "Key"}</span>
-        <select aria-label="Choose key or reset transposition" disabled={disabled || currentPitch === null} value={displayKey} onChange={(event) => {
+        <select data-key-picker aria-label="Choose key or reset transposition" disabled={disabled || currentPitch === null} value={displayKey} onChange={(event) => {
           if (event.target.value === "reset") { onChange(0); return; }
           const targetKey = event.target.value;
           const targetPitch = getChordRootPitch(targetKey);

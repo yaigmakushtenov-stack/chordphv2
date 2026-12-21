@@ -25,6 +25,7 @@ export function AutoScrollSpeedControls({
     <div
       role="group"
       aria-label="Auto-scroll speed controls"
+      data-speed-group
       className={`inline-flex h-10 shrink-0 items-center overflow-hidden rounded-full border ${compact ? "h-11 min-w-0 flex-1 @min-[640px]/playback:flex-none" : ""} ${
         isDark
           ? "border-[#343740] bg-[#17191f] text-white"
