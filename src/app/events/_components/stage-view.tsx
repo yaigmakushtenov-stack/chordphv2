@@ -33,6 +33,7 @@ import {
 import { transposeChord, transposeChordPro } from "@/lib/chords/chord-pro";
 import type { AccidentalPreference } from "@/lib/chords/chord-pro";
 import { splitVariationSuffix } from "@/lib/chords/chord-pro";
+import { useStageScrollTrace } from "./use-stage-scroll-trace";
 import { useStageSync } from "@/lib/client/stage-sync";
 import { publishStageRuntimeState } from "@/lib/client/stage-runtime-store";
 import type {
@@ -138,6 +139,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   const [syncMode, setSyncMode] = useState<StageSyncMode>(isLocal ? "unsynced" : "synced");
   const [lockState, setLockState] = useState<StageSyncLockState>("free");
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const scrollTrace = useStageScrollTrace(scrollerRef);
   useChartPinchZoom(scrollerRef, chartZoom, MIN_STAGE_ZOOM, MAX_STAGE_ZOOM, STAGE_ZOOM_STEP, setChartZoom);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
   const lineRefs = useRef(new Map<string, HTMLElement>());
@@ -338,6 +340,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         remoteScrollFrameRef.current = null;
         isApplyingRemoteScrollRef.current = true;
         markProgrammaticScroll(programmaticScrollIgnoreUntilRef);
+        if (scrollTrace.current && position && scrollerRef.current && sectionRefs.current.has(position.sectionId)) scrollTrace.current.recordWrite("remote");
         scrollToStagePosition(
           position,
           sectionRefs.current,
@@ -351,6 +354,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
       });
     },
     [
+      scrollTrace,
       accidentals,
       activeTrackTranspose,
       playlist,
@@ -565,6 +569,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
             elapsedSeconds * scrollSpeed * AUTO_SCROLL_PIXELS_PER_SECOND;
           const wholePixels = Math.floor(pendingScrollPixels);
           if (wholePixels > 0) {
+            scrollTrace.current?.recordWrite("auto");
             scroller.scrollTop += wholePixels;
             pendingScrollPixels -= wholePixels;
           }
@@ -585,7 +590,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
       animationFrameRef.current = null;
       lastFrameTimeRef.current = null;
     };
-  }, [scrollSpeed, updateStagePosition]);
+  }, [scrollSpeed, updateStagePosition, scrollTrace]);
 
   useEffect(() => {
     return () => {
@@ -607,6 +612,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
       return;
     }
 
+    scrollTrace.current?.recordWrite("jump");
     scroller.scrollTo({
       behavior: "smooth",
       top: Math.max(0, section.offsetTop - scroller.clientHeight * 0.18),
