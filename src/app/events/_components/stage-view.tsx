@@ -418,17 +418,6 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
     userId: playlist.currentUser.id,
   });
 
-  const [layoutRevision, setLayoutRevision] = useState(0);
-  const layout = useMemo(
-    () => ({ tracks, chartZoom, stageDisplayMode, layoutRevision }),
-    [tracks, chartZoom, stageDisplayMode, layoutRevision],
-  );
-  const [trackWindow, setTrackWindow] = useState<{
-    layout: typeof layout;
-    heights: Map<string, number>;
-    nearby: Set<string>;
-  } | null>(null);
-
   const rebuildStageLayoutMetrics = useCallback(() => {
     layoutMetricsRef.current = tracks.flatMap((track) =>
       track.sections.flatMap<StageSectionMetric>((section) => {
@@ -525,51 +514,24 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
     rebuildStageLayoutMetrics();
     refreshPosition();
 
-    const width = list.clientWidth;
-    const height = list.offsetHeight;
-    const viewportHeight = scroller.clientHeight;
+    let width = list.clientWidth;
+    let height = list.offsetHeight;
+    let viewportHeight = scroller.clientHeight;
     const resizeObserver = new ResizeObserver(() => {
-      if (width !== list.clientWidth || height !== list.offsetHeight ||
-          viewportHeight !== scroller.clientHeight) {
-        resizeObserver.disconnect();
-        setLayoutRevision((revision) => revision + 1);
+      const layoutChanged = width !== list.clientWidth || height !== list.offsetHeight;
+      if (!layoutChanged && viewportHeight === scroller.clientHeight) return;
+      if (layoutChanged) {
+        width = list.clientWidth;
+        height = list.offsetHeight;
+        rebuildStageLayoutMetrics();
       }
+      viewportHeight = scroller.clientHeight;
+      refreshPosition();
     });
     resizeObserver.observe(scroller);
     resizeObserver.observe(list);
-
-    if (tracks.length < 4 || !viewportHeight || !window.IntersectionObserver) {
-      return () => resizeObserver.disconnect();
-    }
-
-    const articles = list.querySelectorAll<HTMLElement>("[data-stage-track-id]");
-    const heights = new Map<string, number>();
-    const nearby = new Set<string>();
-    let disposed = false;
-    const observer = new IntersectionObserver((entries) => {
-      if (disposed) return;
-      for (const entry of entries) {
-        const id = entry.target.getAttribute("data-stage-track-id");
-        if (!id) continue;
-        if (entry.isIntersecting) nearby.add(id);
-        else nearby.delete(id);
-      }
-      setTrackWindow({ layout, heights, nearby: new Set(nearby) });
-    }, { root: scroller, rootMargin: `${viewportHeight * 2}px 0px` });
-
-    for (const article of articles) {
-      const id = article.dataset.stageTrackId;
-      if (!id) continue;
-      heights.set(id, article.getBoundingClientRect().height);
-      observer.observe(article);
-    }
-
-    return () => {
-      disposed = true;
-      observer.disconnect();
-      resizeObserver.disconnect();
-    };
-  }, [layout, rebuildStageLayoutMetrics, tracks]);
+    return () => resizeObserver.disconnect();
+  }, [chartZoom, rebuildStageLayoutMetrics, stageDisplayMode]);
 
   useEffect(() => {
     if (scrollSpeed <= 0) {
@@ -777,7 +739,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         isDark ? "bg-[#08090b] text-[#f5f3ed]" : "bg-[#f8f7f3] text-[#151515]"
       }`}
     >
-      <button type="button" aria-label="Toggle color theme" title="Toggle color theme" onClick={() => setTheme(isDark ? "light" : "dark")} className={`fixed right-14 top-0.5 z-50 flex size-11 items-center justify-center rounded-full border backdrop-blur-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] sm:top-1.5 ${isDark ? "border-[#343740] bg-[#17191f] text-[#f5f3ed] hover:bg-white/10" : "border-[#d8d3c8] bg-white text-[#151515] hover:bg-black/10"}`}>
+      <button type="button" aria-label="Toggle color theme" title="Toggle color theme" onClick={() => setTheme(isDark ? "light" : "dark")} className={`fixed right-14 top-0.5 z-50 flex size-11 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] sm:top-1.5 ${isDark ? "border-[#343740] bg-[#17191f] text-[#f5f3ed] hover:bg-white/10" : "border-[#d8d3c8] bg-white text-[#151515] hover:bg-black/10"}`}>
         {isDark ? <SunIcon /> : <MoonIcon />}
       </button>
       <StageExitControl
@@ -785,10 +747,10 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         onExit={onExit}
         aria-label="Close stage"
         title="Close stage"
-        className={`fixed right-2 top-0.5 z-50 flex size-11 items-center justify-center rounded-full text-2xl backdrop-blur-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] sm:top-1.5 ${
+        className={`fixed right-2 top-0.5 z-50 flex size-11 items-center justify-center rounded-full text-2xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] sm:top-1.5 ${
           isDark
-            ? "bg-[#08090b]/40 text-[#f5f3ed] hover:bg-white/10"
-            : "bg-[#f8f7f3]/40 text-[#151515] hover:bg-black/10"
+            ? "bg-[#08090b] text-[#f5f3ed] hover:bg-white/10"
+            : "bg-[#f8f7f3] text-[#151515] hover:bg-black/10"
         }`}
       >
         <span aria-hidden="true">×</span>
@@ -806,53 +768,44 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         >
           <div ref={listRef} className="mx-auto grid max-w-[980px] gap-2">
             {tracks.length ? (
-              tracks.map((track) => {
-                const id = track.setListTrackId;
-                const placeholderHeight = trackWindow?.layout === layout &&
-                  !trackWindow.nearby.has(id) && id !== activeSetListTrackId
-                  ? trackWindow.heights.get(id)
-                  : undefined;
-                if (placeholderHeight) {
-                  return <article key={id} data-stage-track-id={id} aria-hidden="true" style={{ height: placeholderHeight }} />;
-                }
-                return (
-                  <article
-                    key={track.setListTrackId}
-                    className="grid min-w-0 gap-2"
-                    data-stage-track-id={track.setListTrackId}
-                  >
-                    <StageTrackHeader isDark={isDark} track={track} navigatorOpen={isNavigatorOpen} onOpenSections={() => setIsNavigatorOpen((open) => !open)} />
-                    {track.isAvailable && track.sections.length ? (
-                      <StageSongChart
-                        sections={track.sections}
-                        lyricsOnly={stageInstrument === "vocals"}
-                        activeSectionIds={track.setListTrackId === activeSetListTrackId ? activeSections : NO_ACTIVE_SECTIONS}
-                        fontSize={`clamp(${13 * chartZoom}px, ${3.2 * chartZoom}vw, ${28 * chartZoom}px)`}
-                        theme={isDark ? "dark" : "light"}
-                        onSectionElement={bindStageSection}
-                        onLineElement={bindStageLines}
-                        renderChord={renderStageChord}
-                      />
-                    ) : (
-                      <div
-                        className={`rounded-lg border border-dashed px-5 py-12 text-center ${
-                          isDark
-                            ? "border-[#343740] text-[#a9a59d]"
-                            : "border-[#d8d3c8] text-[#666]"
-                        }`}
-                      >
-                        <h2 className="text-[16px] font-bold">
-                          No stage chart available
-                        </h2>
-                        <p className="mt-2 text-[13px]">
-                          This track needs lyrics and chords before it can be
-                          played here.
-                        </p>
-                      </div>
-                    )}
-                  </article>
-                );
-              })
+              tracks.map((track) => (
+                <article
+                  key={track.setListTrackId}
+                  className="grid min-w-0 gap-2"
+                  data-stage-track-id={track.setListTrackId}
+                >
+                  <StageTrackHeader isDark={isDark} track={track} navigatorOpen={isNavigatorOpen} onOpenSections={() => setIsNavigatorOpen((open) => !open)} />
+                  {track.isAvailable && track.sections.length ? (
+                    <StageSongChart
+                      className="[&>section]:[contain:paint] [&>section]:[overflow-clip-margin:6px]"
+                      sections={track.sections}
+                      lyricsOnly={stageInstrument === "vocals"}
+                      activeSectionIds={track.setListTrackId === activeSetListTrackId ? activeSections : NO_ACTIVE_SECTIONS}
+                      fontSize={`clamp(${13 * chartZoom}px, ${3.2 * chartZoom}vw, ${28 * chartZoom}px)`}
+                      theme={isDark ? "dark" : "light"}
+                      onSectionElement={bindStageSection}
+                      onLineElement={bindStageLines}
+                      renderChord={renderStageChord}
+                    />
+                  ) : (
+                    <div
+                      className={`rounded-lg border border-dashed px-5 py-12 text-center ${
+                        isDark
+                          ? "border-[#343740] text-[#a9a59d]"
+                          : "border-[#d8d3c8] text-[#666]"
+                      }`}
+                    >
+                      <h2 className="text-[16px] font-bold">
+                        No stage chart available
+                      </h2>
+                      <p className="mt-2 text-[13px]">
+                        This track needs lyrics and chords before it can be
+                        played here.
+                      </p>
+                    </div>
+                  )}
+                </article>
+              ))
             ) : (
               <div
                 className={`rounded-lg border border-dashed px-5 py-16 text-center ${
