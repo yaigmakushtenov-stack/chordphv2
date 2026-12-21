@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -46,6 +47,9 @@ import type {
   StageTrackTransposes,
   StageTrackData,
 } from "@/types/stage";
+
+const StageSongChart = memo(SongChart);
+const NO_ACTIVE_SECTIONS: string[] = [];
 
 const MANUAL_SCROLL_PAUSE_MS = 700;
 const PROGRAMMATIC_SCROLL_IGNORE_MS = 80;
@@ -194,7 +198,32 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   );
   const isDark = theme === "dark";
   const stageDisplayMode: StageDisplayMode = stageInstrument === "vocals" ? "vocals" : "default";
-  const appearance = getStageAppearance(stageDisplayMode, isDark);
+  const appearance = useMemo(() => getStageAppearance(stageDisplayMode, isDark), [stageDisplayMode, isDark]);
+  const bindStageSection = useCallback((id: string, element: HTMLElement | null) => {
+    if (element) sectionRefs.current.set(id, element);
+    else sectionRefs.current.delete(id);
+  }, []);
+  const bindStageLines = useCallback((ids: string[], element: HTMLElement | null) => {
+    for (const id of ids) {
+      if (element) lineRefs.current.set(id, element);
+      else lineRefs.current.delete(id);
+    }
+  }, []);
+  const renderStageChord = useCallback((value: string) => {
+    const chordReference = getGuitarChordReference(value);
+    if (stageInstrument === "vocals" || !chordReference) {
+      return <strong className={`inline-block whitespace-nowrap rounded-sm px-0.5 font-black ${appearance.chordClassName} ${appearance.chordSurfaceClassName}`}>{value}</strong>;
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => setSelectedChord({ reference: chordReference, value })}
+        className={`inline-block whitespace-nowrap rounded-sm px-0.5 font-black transition hover:bg-[#ed1746] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] ${appearance.chordClassName} ${appearance.chordSurfaceClassName}`}
+      >
+        {value}
+      </button>
+    );
+  }, [appearance, stageInstrument]);
   const [stageState, setStageState] = useState<StageRuntimeState>(() =>
     createStageRuntimeState({
       accidentals,
@@ -208,6 +237,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   );
   const effectiveActiveSectionId =
     stageState.position?.sectionId ?? anchors[0]?.id ?? null;
+  const activeSections = useMemo(() => effectiveActiveSectionId ? [effectiveActiveSectionId] : NO_ACTIVE_SECTIONS, [effectiveActiveSectionId]);
   const activeAnchor =
     anchors.find((anchor) => anchor.id === effectiveActiveSectionId) ?? null;
   const activeSetListTrackId = activeAnchor?.setListTrackId ?? null;
@@ -662,7 +692,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
       return;
     }
 
-    updateStagePosition();
+    updateStagePosition({ render: false });
 
     if (!isUserScrollingRef.current) {
       return;
@@ -675,6 +705,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
     scrollEndTimerRef.current = window.setTimeout(() => {
       scrollEndTimerRef.current = null;
       isUserScrollingRef.current = false;
+      updateStagePosition();
       stageSync.publishViewport({
         mode: "scroll-end",
         position: stageStateRef.current?.position ?? null,
@@ -751,37 +782,15 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
                 >
                   <StageTrackHeader isDark={isDark} track={track} navigatorOpen={isNavigatorOpen} onOpenSections={() => setIsNavigatorOpen((open) => !open)} />
                   {track.isAvailable && track.sections.length ? (
-                    <SongChart
+                    <StageSongChart
                       sections={track.sections}
                       lyricsOnly={stageInstrument === "vocals"}
-                      activeSectionIds={effectiveActiveSectionId ? [effectiveActiveSectionId] : []}
+                      activeSectionIds={track.setListTrackId === activeSetListTrackId ? activeSections : NO_ACTIVE_SECTIONS}
                       fontSize={`clamp(${13 * chartZoom}px, ${3.2 * chartZoom}vw, ${28 * chartZoom}px)`}
                       theme={isDark ? "dark" : "light"}
-                      onSectionElement={(id, element) => {
-                        if (element) sectionRefs.current.set(id, element);
-                        else sectionRefs.current.delete(id);
-                      }}
-                      onLineElement={(ids, element) => {
-                        for (const id of ids) {
-                          if (element) lineRefs.current.set(id, element);
-                          else lineRefs.current.delete(id);
-                        }
-                      }}
-                      renderChord={(value) => {
-                        const chordReference = getGuitarChordReference(value);
-                        if (stageInstrument === "vocals" || !chordReference) {
-                          return <strong className={`inline-block whitespace-nowrap rounded-sm px-0.5 font-black ${appearance.chordClassName} ${appearance.chordSurfaceClassName}`}>{value}</strong>;
-                        }
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedChord({ reference: chordReference, value })}
-                            className={`inline-block whitespace-nowrap rounded-sm px-0.5 font-black transition hover:bg-[#ed1746] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] ${appearance.chordClassName} ${appearance.chordSurfaceClassName}`}
-                          >
-                            {value}
-                          </button>
-                        );
-                      }}
+                      onSectionElement={bindStageSection}
+                      onLineElement={bindStageLines}
+                      renderChord={renderStageChord}
                     />
                   ) : (
                     <div
