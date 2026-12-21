@@ -602,23 +602,37 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
       return;
     }
 
+    const isPlaying = scrollSpeed > 0;
+    if (isPlaying) {
+      if (scrollEndTimerRef.current !== null) {
+        window.clearTimeout(scrollEndTimerRef.current);
+        scrollEndTimerRef.current = null;
+      }
+      isUserScrollingRef.current = false;
+      manualScrollPauseUntilRef.current = 0;
+      markProgrammaticScroll(programmaticScrollIgnoreUntilRef);
+    }
+
     scrollTrace.current?.recordWrite("jump");
     scroller.scrollTo({
-      behavior: "smooth",
+      behavior: isPlaying ? "instant" : "smooth",
       top: Math.max(0, section.top - scroller.clientHeight * 0.18),
     });
     if (syncMode === "synced" && lockState === "locked") {
       setLockState("free");
     }
 
-    window.setTimeout(() => {
+    const publishJump = () => {
       updateStagePosition();
       stageSync.publishViewport({
         mode: "jump",
         position: stageStateRef.current?.position ?? null,
         speed: scrollSpeed,
       });
-    }, 180);
+    };
+
+    if (isPlaying) publishJump();
+    else window.setTimeout(publishJump, 180);
   }
 
   function updateScrollSpeed(
