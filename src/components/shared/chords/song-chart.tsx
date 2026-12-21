@@ -113,7 +113,12 @@ export function SongChart({
                     className="min-h-[1.5em] min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]"
                   >
                     {row.kind === "paired" ? (
-                      <PairedRow row={row} renderChord={renderChord} renderWord={renderWord} />
+                      <PairedRow
+                        row={row}
+                        proportional={chartFont.name !== "Classic" && chartFont.name !== "Mono"}
+                        renderChord={renderChord}
+                        renderWord={renderWord}
+                      />
                     ) : (
                       <StandaloneRow row={row} renderChord={renderChord} renderWord={renderWord} />
                     )}
@@ -161,10 +166,12 @@ function getLyricsText(line: string): string {
 
 function PairedRow({
   row,
+  proportional,
   renderChord,
   renderWord,
 }: {
   row: Extract<ChartRow, { kind: "paired" }>;
+  proportional: boolean;
   renderChord: SongChartProps["renderChord"];
   renderWord: NonNullable<SongChartProps["renderWord"]>;
 }) {
@@ -187,6 +194,20 @@ function PairedRow({
       for (const [characterIndex, character] of Array.from(token).entries()) {
         const characterColumn = tokenStart + characterIndex;
         const chord = row.chords.find((item) => item.column === characterColumn);
+        if (proportional && chord) {
+          parts.push(
+            <SpacedChordGroup
+              key={`${tokenIndex}-${characterIndex}`}
+              chords={row.chords.filter((item) => item.column === characterColumn)}
+              start={characterColumn}
+              lyrics={lyricCharacters}
+              renderChord={renderChord}
+            >
+              {"\u00a0"}
+            </SpacedChordGroup>,
+          );
+          continue;
+        }
         parts.push(chord ? (
           <div
             key={`${tokenIndex}-${characterIndex}`}
@@ -203,6 +224,21 @@ function PairedRow({
     const wordChords = row.chords.filter(
       (item) => item.column >= tokenStart && item.column < tokenStart + tokenLength,
     );
+    if (proportional && wordChords.length) {
+      parts.push(
+        <SpacedChordGroup
+          key={tokenIndex}
+          chords={wordChords}
+          start={tokenStart}
+          lyrics={lyricCharacters}
+          renderChord={renderChord}
+        >
+          {renderWord(token, row.lyricLineId, wordIndex)}
+        </SpacedChordGroup>,
+      );
+      wordIndex += 1;
+      continue;
+    }
     parts.push(
       <div
         key={tokenIndex}
@@ -223,6 +259,41 @@ function PairedRow({
   }
 
   return <>{parts}</>;
+}
+
+function SpacedChordGroup({ chords, start, lyrics, renderChord, children }: {
+  chords: ChordAnchor[];
+  start: number;
+  lyrics: string[];
+  renderChord: SongChartProps["renderChord"];
+  children: ReactNode;
+}) {
+  const prefix = lyrics.slice(start, chords[0].column).join("");
+  return (
+    <div className="inline-block max-w-full align-baseline whitespace-normal [overflow-wrap:anywhere]">
+      <div className="flex min-h-[1.5em] flex-wrap items-end">
+        {chords.map((chord, index) => {
+          const next = chords[index + 1];
+          return (
+            <div key={index} className="flex shrink-0 whitespace-pre">
+              {index === 0 && prefix ? <span aria-hidden="true" className="invisible select-none">{prefix}</span> : null}
+              <div className="grid">
+                {next ? (
+                  <span aria-hidden="true" className="invisible col-start-1 row-start-1 select-none">
+                    {lyrics.slice(chord.column, next.column).join("")}
+                  </span>
+                ) : null}
+                <div className="col-start-1 row-start-1 pr-[0.35em] [&>div]:min-h-0">
+                  {chord.isSeparator ? chord.value : renderChord(chord.value)}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {children}
+    </div>
+  );
 }
 
 function ChordAtColumn({ anchor, prefix, renderChord }: {
