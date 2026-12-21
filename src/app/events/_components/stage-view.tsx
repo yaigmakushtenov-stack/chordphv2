@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { ChartDiagramSelect, ChartPlaybackDock, ChartPlaybackToolbar, ChartTransposeControls, ChartViewSelect } from "@/components/shared/chart-playback-toolbar";
+import { useStageTouchScrolling } from "@/app/_components/page-pinch-guard";
 import { MoonIcon, SunIcon } from "@/components/shared/theme-toggle";
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
@@ -140,6 +141,7 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
   const [lockState, setLockState] = useState<StageSyncLockState>("free");
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const scrollTrace = useStageScrollTrace(scrollerRef);
+  useStageTouchScrolling();
   useChartPinchZoom(scrollerRef, chartZoom, MIN_STAGE_ZOOM, MAX_STAGE_ZOOM, STAGE_ZOOM_STEP, setChartZoom);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
   const lineRefs = useRef(new Map<string, HTMLElement>());
