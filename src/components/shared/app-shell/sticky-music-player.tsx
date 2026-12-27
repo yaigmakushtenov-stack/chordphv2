@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import { useEffect, useRef } from "react";
 
 import { WaveformSeekBar } from "@/components/shared/waveform-seek-bar";
@@ -128,9 +129,9 @@ function ActiveMusicPlayer({ playback, track }: { playback: MusicPlaybackState; 
         type="button"
         aria-label="Close player"
         onClick={stopMusicPlayback}
-        className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-full text-[20px] leading-none text-white/75 transition hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white dark:text-white/75 dark:hover:bg-white/15 dark:hover:text-white"
+        className={`${plainXControlClass} absolute right-3 top-3 text-white focus-visible:outline-white dark:focus-visible:outline-white`}
       >
-        ×
+        <PlainXIcon />
       </button>
       <div className="grid gap-3 md:grid-cols-[minmax(0,280px)_minmax(220px,1fr)] md:items-center">
         <div className="flex min-w-0 items-center gap-3 pr-10 md:pr-0">

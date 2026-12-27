@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import Link from "next/link";
 import {
   memo,
@@ -764,13 +765,9 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
         onExit={onExit}
         aria-label="Close stage"
         title="Close stage"
-        className={`fixed right-2 top-0.5 z-50 flex size-11 items-center justify-center rounded-full text-2xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] sm:top-1.5 ${
-          isDark
-            ? "bg-[#08090b] text-[#f5f3ed] hover:bg-white/10"
-            : "bg-[#f8f7f3] text-[#151515] hover:bg-black/10"
-        }`}
+        className={`${plainXControlClass} fixed right-2 top-0.5 z-50 sm:top-1.5 ${isDark ? "text-[#f5f3ed]" : "text-[#151515]"}`}
       >
-        <span aria-hidden="true">×</span>
+        <PlainXIcon />
       </StageExitControl>
       <div className="grid min-h-0 min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div
@@ -858,16 +855,16 @@ export function StageView({ playlist, offline = false, local = false, onExit }: 
           onPointerDown={() => setSelectedChord(null)}
         >
           <div
-            className="relative"
+            className="relative rounded-md bg-white pt-10 dark:bg-[#121214]"
             onPointerDown={(event) => event.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setSelectedChord(null)}
-              className="absolute -right-3 -top-3 z-10 flex size-8 items-center justify-center rounded-full bg-[#ed1746] text-[18px] font-black leading-none text-white shadow-lg transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746]"
+              className={`${plainXControlClass} absolute right-0 top-0 z-10 text-[#222] dark:text-[#f5f5f5]`}
               aria-label={`Close ${selectedChord.value} chord`}
             >
-              ×
+              <PlainXIcon />
             </button>
             <StageChordPopoverContent
               chordReference={selectedChord.reference}
@@ -1025,13 +1022,9 @@ function StageNavigator({
           type="button"
           onClick={onClose}
           aria-label="Close sections"
-          className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] ${
-            isDark
-              ? "bg-[#23252a] hover:bg-[#30333a]"
-              : "bg-[#ebe7dd] hover:bg-[#ddd8cc]"
-          }`}
+          className={plainXControlClass}
         >
-          ×
+          <PlainXIcon />
         </button>
       </div>
       <nav className="min-h-0 overscroll-contain overflow-y-auto px-3 py-3" aria-label="Stage sections">

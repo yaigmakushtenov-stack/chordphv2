@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import { useEffect, useSyncExternalStore } from "react";
 
 type ToastTone = "success" | "error" | "info";
@@ -93,9 +94,9 @@ function ToastCard({
           type="button"
           aria-label="Dismiss notification"
           onClick={onDismiss}
-          className="flex size-7 shrink-0 items-center justify-center rounded-full text-[18px] leading-none text-[#666] transition hover:bg-[#f3f3f3] hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:text-[#b4b4bc] dark:hover:bg-[#28282c] dark:hover:text-white"
+          className={`${plainXControlClass} text-[#666] dark:text-[#d4d4d8]`}
         >
-          ×
+          <PlainXIcon />
         </button>
       </div>
     </div>

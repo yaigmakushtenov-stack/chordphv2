@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import {
   type FormEvent,
   type ReactNode,
@@ -171,9 +172,9 @@ export function NameDetailsDrawer(props: NameDetailsDrawerProps) {
                 disabled={isPending}
                 onClick={closeDrawer}
                 aria-label="Close drawer"
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f1f1f1] text-xl transition hover:bg-[#e5e5e5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-50 dark:bg-[#28282c] dark:hover:bg-[#343438]"
+                className={plainXControlClass}
               >
-                ×
+                <PlainXIcon />
               </button>
             </div>
 

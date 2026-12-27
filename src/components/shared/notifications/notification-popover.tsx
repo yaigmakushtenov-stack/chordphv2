@@ -1,3 +1,4 @@
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import {
   NotificationItem,
   type NotificationItemData,
@@ -34,19 +35,9 @@ export function NotificationPopover({
           type="button"
           onClick={onClose}
           aria-label="Close notifications"
-          className="flex size-8 items-center justify-center rounded-full text-[#777] transition hover:bg-[#f2f2f2] hover:text-[#111] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:text-[#a1a1aa] dark:hover:bg-[#2c2c30] dark:hover:text-white"
+          className={`${plainXControlClass} text-[#666] dark:text-[#d4d4d8]`}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            className="size-4"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          >
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
+          <PlainXIcon />
         </button>
       </div>
 

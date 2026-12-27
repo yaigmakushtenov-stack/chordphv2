@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import { type FormEvent, useEffect, useState } from "react";
 import { offlineButtonClass } from "@/components/shared/offline/save-chart-offline";
 import { DragHandleIcon, useDragReorder } from "@/components/shared/use-drag-reorder";
@@ -50,7 +51,7 @@ export function OfflineEditDialog({ downloads, download, pending, error, onCance
   return <dialog ref={setDialog} data-offline-edit-scroll aria-labelledby="offline-edit-title" onCancel={(event) => { event.preventDefault(); if (!pending) onCancel(); }} className="offline-edit-drawer fixed inset-x-0 bottom-0 top-auto m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-[#dedede] bg-white text-[#111] shadow-2xl backdrop:bg-black/60 sm:inset-y-0 sm:left-auto sm:right-0 sm:h-dvh sm:max-h-none sm:w-[min(92vw,440px)] sm:rounded-none sm:rounded-l-3xl dark:border-[#343438] dark:bg-[#171719] dark:text-white">
     <div className="flex items-start justify-between gap-4 border-b border-[#ececec] p-5 sm:p-6 dark:border-[#303034]">
       <div><p className="text-[10px] font-bold tracking-[0.2em] text-[#ed1746]">{download ? "SAVED SETLIST" : "OFFLINE LIBRARY"}</p><h2 id="offline-edit-title" className="mt-1 text-[22px] font-black">{download ? "Edit saved setlist" : "Edit offline library"}</h2><p className="mt-2 text-[12px] text-[#666] dark:text-[#b4b4bc]">Changes stay on this device.</p></div>
-      <button type="button" disabled={pending} onClick={onCancel} aria-label="Close offline editor" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f1f1f1] text-xl transition hover:bg-[#e4e4e4] focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:bg-[#28282c] dark:hover:bg-[#343438]">×</button>
+      <button type="button" disabled={pending} onClick={onCancel} aria-label="Close offline editor" className={plainXControlClass}><PlainXIcon /></button>
     </div>
     <form onSubmit={save}>
       {download ? <label className="grid gap-2 border-b border-[#ececec] p-5 text-[12px] font-bold sm:p-6 dark:border-[#303034]">Setlist name<input autoFocus required maxLength={120} value={title} disabled={pending} onChange={(event) => setTitle(event.target.value)} className={inputClass} /></label> : null}
@@ -98,7 +99,7 @@ function OfflineEditRows({ title, rows, editNames, pending, removing, onChange, 
         : <><span className="block truncate text-[15px] font-bold">{row.title}</span><span className="mt-0.5 block truncate text-[12px] text-[#666] dark:text-[#b4b4bc]">{row.subtitle}</span>{row.transposeLabel ? <span className="mt-1 block truncate text-[10px] font-bold text-[#c90f39] dark:text-[#fb7185]">{row.transposeLabel}</span> : null}</>}</div>
       <div className="flex shrink-0 gap-1">
         <button type="button" disabled={pending || removing} onPointerDown={(event) => reorder.start(event, row.id)} onPointerMove={reorder.move} onPointerUp={reorder.end} onPointerCancel={reorder.cancel} onKeyDown={(event) => reorder.keyDown(event, row.id)} aria-label={`Arrange ${row.title}. Use arrow keys or drag.`} className={`${controlClass} touch-none cursor-grab active:cursor-grabbing`}><DragHandleIcon /></button>
-        <button type="button" disabled={pending || removing} onClick={() => onRemove(row.id)} aria-label={`Remove ${row.title}`} className={controlClass}>×</button>
+        <button type="button" disabled={pending || removing} onClick={() => onRemove(row.id)} aria-label={`Remove ${row.title}`} className={plainXControlClass}><PlainXIcon /></button>
       </div>
     </li>)}</ol>
     {!rows.length ? <p className="text-[13px] text-[#666] dark:text-[#b4b4bc]">No saved {title.toLowerCase()}.</p> : null}

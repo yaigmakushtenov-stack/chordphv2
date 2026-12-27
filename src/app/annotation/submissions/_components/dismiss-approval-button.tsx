@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
@@ -25,8 +26,8 @@ export function DismissApprovalButton({ trackId, noticeId, title }: { trackId: s
 
   return (
     <button type="button" onClick={dismiss} disabled={isPending} aria-label={`Dismiss approval notice for ${title}`} title="Dismiss notice" aria-busy={isPending}
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-[#dedede] text-[#444] hover:bg-[#f5f5f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-55 dark:border-[#38383c] dark:text-[#e4e4e7] dark:hover:bg-[#27272a]">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      className={`${plainXControlClass} text-[#666] dark:text-[#d4d4d8]`}>
+      <PlainXIcon />
     </button>
   );
 }

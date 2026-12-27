@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import { useId, useState } from "react";
 
 import { PRACTICE_SPEEDS } from "@/lib/client/audio-practice-store";
@@ -69,8 +70,8 @@ export function AudioPracticeControls({ practice }: AudioPracticeControlsProps) 
             >
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m17 2 4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4m14-1v3a2 2 0 0 1-2 2H3" /></svg>
             </button>
-            <button type="button" disabled={practice.loop.start === null && practice.loop.end === null} onClick={practice.clearLoop} className={`${buttonClassName} min-w-0 px-0`} aria-label="Clear A–B points" title="Clear A–B">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            <button type="button" disabled={practice.loop.start === null && practice.loop.end === null} onClick={practice.clearLoop} className={`${plainXControlClass} w-full min-w-0`} aria-label="Clear A–B points" title="Clear A–B">
+              <PlainXIcon />
             </button>
             <button type="button" disabled={!practice.canLoop} onClick={saveLoop} className={`${buttonClassName} min-w-0 px-0`} aria-label="Save named loop on this device" title="Save loop on this device">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m19 21 2-2V7l-4-4H5L3 5v14l2 2zm-12 0v-8h10v8M7 3v5h8V3" /></svg>

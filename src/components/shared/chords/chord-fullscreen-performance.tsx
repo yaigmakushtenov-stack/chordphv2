@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 
@@ -1333,13 +1334,9 @@ export function ChordFullscreenPerformanceView({
           >
             {isDarkMode ? <SunIcon /> : <MoonIcon />}
           </ToolbarButton>
-          <ToolbarButton
-            ariaLabel="Close fullscreen chord performance view"
-            isDarkMode={isDarkMode}
-            onClick={handleClose}
-          >
-            <CloseIcon />
-          </ToolbarButton>
+          <button type="button" aria-label="Close fullscreen chord performance view" onClick={handleClose} className={`${plainXControlClass} ${isDarkMode ? "text-[#f3f0e8]" : "text-[#171412]"}`}>
+            <PlainXIcon />
+          </button>
         </div>
         <div
           ref={scrollerRef}
@@ -2844,24 +2841,6 @@ function ToolbarButton({
     >
       {children}
     </button>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-    >
-      <path d="m18 6-12 12" />
-      <path d="m6 6 12 12" />
-    </svg>
   );
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -606,9 +607,9 @@ export function EventPlaylistEditor({
                       addPlaylistTriggerRef.current?.focus();
                     }}
                     aria-label="Close setlist selection"
-                    className="flex size-7 items-center justify-center rounded-full text-[18px] text-[#777] hover:bg-[#f2f2f2] hover:text-[#222] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:text-[#a1a1aa] dark:hover:bg-[#343438] dark:hover:text-white"
+                    className={`${plainXControlClass} text-[#666] dark:text-[#d4d4d8]`}
                   >
-                    ×
+                    <PlainXIcon />
                   </button>
                 </div>
                 <div className="max-h-56 overflow-y-auto">

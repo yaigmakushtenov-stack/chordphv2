@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
@@ -161,10 +162,10 @@ export function SetListEditor({ setList, isEditing = false, trackPath = `/setlis
                       type="button"
                       disabled={isPending}
                       onClick={() => handleRemoveTrack(item.id)}
-                      className="inline-flex h-9 items-center justify-center rounded-full px-2 text-xs text-[#666] transition hover:bg-[#fff0f3] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-40 dark:text-[#a1a1aa] dark:hover:bg-[#3a111d]"
+                      className={`${plainXControlClass} text-[#666] dark:text-[#d4d4d8]`}
                       aria-label={`Remove ${item.title} from setlist`}
                     >
-                      ×
+                      <PlainXIcon />
                     </button>
                   </div> : null}
                 </div>

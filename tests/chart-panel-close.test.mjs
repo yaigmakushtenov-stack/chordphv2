@@ -7,8 +7,8 @@ const css = readFileSync(new URL("../src/components/shared/chart-playback-toolba
 
 test("shared key, auto-scroll and chart display panels use the accessible plain close control", () => {
   assert.match(code, /panelTitle = panel === "key" \? "Song key" : panel === "scroll" \? "Auto scroll" : "Chart display"/);
-  assert.match(code, /<button type="button" aria-label=\{\x60Close \$\{panelTitle\.toLowerCase\(\)\}\x60\} onClick=\{closePanel\} className=\{styles\.panelClose\}>&times;<\/button>/);
-  assert.equal((code.match(/className=\{styles\.panelClose\}/g) ?? []).length, 1);
+  assert.match(code, /<button type="button" aria-label=\{\x60Close \$\{panelTitle\.toLowerCase\(\)\}\x60\} onClick=\{closePanel\} className=\{\x60\$\{plainXControlClass\} \$\{styles\.panelClose\}\x60\}><PlainXIcon \/><\/button>/);
+  assert.equal((code.match(/\$\{styles\.panelClose\}/g) ?? []).length, 1);
   const close = css.match(/\.toolbar \.panel button\.panelClose,\s*\.toolbar \.panel button\.panelClose:hover:not\(:disabled\)\s*\{([^}]+)\}/)?.[1] ?? "";
   assert.match(close, /width:\s*44px/);
   assert.match(close, /height:\s*44px/);

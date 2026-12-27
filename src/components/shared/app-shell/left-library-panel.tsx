@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -208,9 +209,9 @@ export function LeftLibraryPanel({
               type="button"
               onClick={menu.closeMenu}
               aria-label="Close menu"
-              className="flex size-10 items-center justify-center rounded-full bg-[#f1f1f1] text-xl font-medium transition hover:bg-[#e5e5e5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:bg-[#242428] dark:hover:bg-[#303034]"
+              className={plainXControlClass}
             >
-              ×
+              <PlainXIcon />
             </button>
           </div>
           <div className="flex min-h-0 flex-1 p-4">

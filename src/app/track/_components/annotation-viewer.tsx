@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import type { ChartSongNavigation } from "@/components/shared/chart-playback-toolbar";
 
 import Link from "next/link";
@@ -999,9 +1000,9 @@ function SetListPickerSurface({
             type="button"
             onClick={onClose}
             aria-label="Close setlist picker"
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#f1f1f1] text-xl transition hover:bg-[#e5e5e5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] sm:hidden dark:bg-[#303034] dark:hover:bg-[#3a3a3f]"
+            className={`${plainXControlClass} sm:hidden`}
           >
-            ×
+            <PlainXIcon />
           </button>
         </div>
         {children}
