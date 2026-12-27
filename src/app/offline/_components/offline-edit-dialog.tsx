@@ -99,7 +99,7 @@ function OfflineEditRows({ title, rows, editNames, pending, removing, onChange, 
         : <><span className="block truncate text-[15px] font-bold">{row.title}</span><span className="mt-0.5 block truncate text-[12px] text-[#666] dark:text-[#b4b4bc]">{row.subtitle}</span>{row.transposeLabel ? <span className="mt-1 block truncate text-[10px] font-bold text-[#c90f39] dark:text-[#fb7185]">{row.transposeLabel}</span> : null}</>}</div>
       <div className="flex shrink-0 gap-1">
         <button type="button" disabled={pending || removing} onPointerDown={(event) => reorder.start(event, row.id)} onPointerMove={reorder.move} onPointerUp={reorder.end} onPointerCancel={reorder.cancel} onKeyDown={(event) => reorder.keyDown(event, row.id)} aria-label={`Arrange ${row.title}. Use arrow keys or drag.`} className={`${controlClass} touch-none cursor-grab active:cursor-grabbing`}><DragHandleIcon /></button>
-        <button type="button" disabled={pending || removing} onClick={() => onRemove(row.id)} aria-label={`Remove ${row.title}`} className={plainXControlClass}><PlainXIcon /></button>
+        <button type="button" disabled={pending || removing} onClick={() => onRemove(row.id)} aria-label={`Remove ${row.title}`} className={controlClass}>×</button>
       </div>
     </li>)}</ol>
     {!rows.length ? <p className="text-[13px] text-[#666] dark:text-[#b4b4bc]">No saved {title.toLowerCase()}.</p> : null}

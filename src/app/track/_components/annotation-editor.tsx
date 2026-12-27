@@ -1,6 +1,5 @@
 "use client";
 
-import { PlainXIcon } from "@/components/shared/plain-x-control";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, useTransition } from "react";
 
@@ -1017,7 +1016,7 @@ function TrackTagsField({
               className="inline-flex h-7 items-center gap-1 rounded-full bg-[#fff0f3] px-2.5 text-[11px] font-bold text-[#ed1746] transition hover:bg-[#ffe2e7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:bg-[#35141c] dark:hover:bg-[#481a25]"
               aria-label={`Remove ${tag} tag`}
             >
-              {tag} <PlainXIcon className="size-3" />
+              {tag} <span aria-hidden="true">×</span>
             </button>
           ))}
         </div>

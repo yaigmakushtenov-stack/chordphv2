@@ -167,12 +167,15 @@ export function useAudioPractice(audioRef: RefObject<HTMLAudioElement | null>, s
   }
 
   function setEnd(): void {
-    const end = audioRef.current?.currentTime ?? 0;
+    const audio = audioRef.current;
+    if (!audio) return;
+    const end = audio.currentTime;
     if (loop.start === null || !isPracticeLoop(loop.start, end, duration)) {
       setMessage("Set A first, then set B at least half a second later.");
       return;
     }
-    setLoop({ ...loop, end, enabled: false });
+    setLoop({ start: loop.start, end, enabled: true });
+    audio.currentTime = loop.start;
     setMessage(null);
   }
 
