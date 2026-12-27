@@ -170,6 +170,7 @@ export async function saveDetails(
     });
 
     revalidateCustomArrangement(track.copyForEntry);
+    if (track.submissionId) await notifyReviewers(userId, track.id, track.submissionId);
     return actionSuccess({ updatedAt: track.updatedAt.toISOString() });
   } catch (error: unknown) {
     return handleTrackServiceError(error, "Track not found.");
@@ -196,6 +197,7 @@ export async function saveAnnotation(
     });
 
     revalidateCustomArrangement(track.copyForEntry);
+    if (track.submissionId) await notifyReviewers(userId, track.id, track.submissionId);
     return actionSuccess({
       updatedAt:
         track.annotation?.updatedAt.toISOString() ?? new Date().toISOString(),
@@ -250,8 +252,7 @@ export async function submitForReview(
 
   try {
     const track = await TrackService.submitTrackForPublicReview(userId, trackId);
-    revalidatePath("/admin/chart-approvals");
-    revalidatePath("/annotation/submissions");
+    await notifyReviewers(userId, track.id, track.submissionId);
     return actionSuccess({ trackId: track.id });
   } catch (error: unknown) {
     return handleTrackServiceError(error, "Annotation not found.");
@@ -309,7 +310,17 @@ export async function reviewSubmittedChart(
   revalidatePath("/browse");
   revalidatePath("/");
   revalidatePath(`/track/${trackId}`);
-  if (decision.kind !== "reject" || !reviewId) return actionSuccess({ email: null });
+  if (decision.kind === "save" || !reviewId) return actionSuccess({ email: null });
+
+  if (decision.kind !== "reject") {
+    try {
+      const email = await TrackService.deliverChartApprovalEmail(userId, trackId, reviewId);
+      return actionSuccess({ email });
+    } catch {
+      console.warn("Approval email failed after review was committed.");
+      return actionSuccess({ email: "failed" });
+    }
+  }
 
   try {
     const email = await TrackService.deliverChartRejectionEmail(userId, trackId, reviewId);
@@ -363,6 +374,10 @@ export async function dismissChartApprovalNotice(trackId: string, noticeId: stri
 function parseChartReviewDecision(input: unknown): Parameters<typeof TrackService.reviewSubmittedTrack>[0]["decision"] | null {
   if (!isRecord(input)) return null;
   if (input.kind === "approve") return { kind: "approve" };
+  if (input.kind === "save") {
+    if (typeof input.lyricsAndChords !== "string" || !input.lyricsAndChords.trim() || input.lyricsAndChords.length > 100_000) return null;
+    return { kind: "save", lyricsAndChords: input.lyricsAndChords };
+  }
   const note = typeof input.note === "string" ? input.note.trim() : "";
   if (!note || note.length > 2000) return null;
   if (input.kind === "reject") return { kind: "reject", note };
@@ -374,6 +389,19 @@ function parseReviewRevision(value: unknown): Date | null {
   if (typeof value !== "string" || value.length !== 24) return null;
   const date = new Date(value);
   return Number.isFinite(date.getTime()) && date.toISOString() === value ? date : null;
+}
+
+async function notifyReviewers(ownerId: string, trackId: string, submissionId: string) {
+  revalidatePath("/admin/chart-approvals");
+  revalidatePath("/annotation/submissions");
+  revalidatePath("/annotation");
+  revalidatePath(`/track/${trackId}`);
+  revalidatePath("/");
+  try {
+    await TrackService.deliverChartSubmissionEmails(ownerId, trackId, submissionId);
+  } catch {
+    console.warn("Submission email failed after submission was saved.");
+  }
 }
 
 function revalidateCustomArrangement(entry: { id: string; setListId: string } | null): void {

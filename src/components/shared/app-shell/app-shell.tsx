@@ -17,6 +17,8 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { OfflineAccountProvider } from "@/components/shared/offline/offline-account-provider";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { listChartReviewBellItems } from "@/services/chart-review-notification-service";
+import { TrackService } from "@/services/track-service";
 
 type AppShellProps = {
   children: ReactNode;
@@ -31,6 +33,7 @@ type AppShellUser = {
   image: string | null;
   name: string;
   role: "Admin" | "User";
+  canManageAdmins: boolean;
 };
 
 function MusicLogoIcon() {
@@ -98,6 +101,8 @@ export async function AppShell({
         select: { role: true },
       })
     : null;
+  const notificationItems = session?.user?.id ? await listChartReviewBellItems(session.user.id) : [];
+  const canManageAdmins = session?.user?.id ? await TrackService.isTrackSuperAdmin(session.user.id) : false;
   const user: AppShellUser | null =
     session?.user?.email && session.user.name
       ? {
@@ -105,6 +110,7 @@ export async function AppShell({
           image: session.user.image ?? null,
           name: session.user.name,
           role: userRecord?.role === "ADMIN" ? "Admin" : "User",
+          canManageAdmins,
         }
       : null;
 
@@ -186,7 +192,7 @@ export async function AppShell({
                     </Link>
                   </>
                 ) : null}
-                {user ? <NotificationButton /> : null}
+                {user ? <NotificationButton items={notificationItems} /> : null}
                 <ThemeToggle className="size-10" />
               </nav>
             </div>

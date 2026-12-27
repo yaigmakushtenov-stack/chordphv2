@@ -889,10 +889,10 @@ export async function assignGroupToEventSetList(input: {
           userId: ownerId,
         },
       },
-      select: { groupId: true },
+      select: { groupId: true, status: true },
     });
 
-    if (!membership) {
+    if (!membership || membership.status !== GroupMembershipStatus.ACCEPTED) {
       throw new EventServiceError(
         "FORBIDDEN",
         "You do not have access to this band.",

@@ -59,6 +59,11 @@ export default async function PersonalSubmissionsPage({
             </Link>
           ))}
         </nav>
+        {activeTab.id === "pending" ? (
+          <p className="mb-4 text-[13px] text-[#666] dark:text-[#a1a1aa]">
+            Your pending charts stay out of public Browse until approved. You can still open and edit them, add them to your own setlists, and use those setlists in your events or assigned band playlists.
+          </p>
+        ) : null}
         {submissions.items.length ? (
           <ul className="divide-y divide-[#ececec] rounded-xl border border-[#e4e4e4] dark:divide-[#303034] dark:border-[#303034]">
             {submissions.items.map((item) => (
@@ -70,7 +75,7 @@ export default async function PersonalSubmissionsPage({
                     </Link>
                     <p className="mt-1 break-words text-[12px] text-[#666] dark:text-[#a1a1aa]">{item.artistName}</p>
                   </div>
-                  {activeTab.id === "rejected" ? (
+                  {activeTab.id === "rejected" || activeTab.id === "pending" ? (
                     <Link href={`/track/${item.id}/annotate`} className={actionClass}>Edit chart</Link>
                   ) : item.noticeId ? (
                     <DismissApprovalButton trackId={item.id} noticeId={item.noticeId} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import * as ChartReviewNotificationActions from "@/actions/chart-review-notification-actions";
 
 import type { NotificationItemData } from "@/components/shared/notifications/notification-item";
 import { NotificationPopover } from "@/components/shared/notifications/notification-popover";
@@ -11,9 +12,38 @@ type NotificationButtonProps = {
 
 export function NotificationButton({ items = [] }: NotificationButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [latest, setLatest] = useState<{ source: NotificationItemData[]; items: NotificationItemData[] } | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const popoverId = useId();
-  const unreadCount = items.filter((item) => !item.isRead).length;
+  const visibleItems = latest?.source === items ? latest.items : items;
+  const unreadCount = visibleItems.filter((item) => !item.isRead).length;
+
+  useEffect(() => {
+    let current = true;
+    let running = false;
+    async function refreshWhenVisible() {
+      if (running || document.visibilityState !== "visible" || !navigator.onLine) return;
+      running = true;
+      try {
+        const next = await ChartReviewNotificationActions.listMyChartReviewNotifications();
+        if (current) setLatest({ source: items, items: next });
+      } catch {
+        return;
+      } finally {
+        running = false;
+      }
+    }
+    if (isOpen) void refreshWhenVisible();
+    const intervalId = window.setInterval(refreshWhenVisible, 60_000);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      current = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [isOpen, items]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -78,7 +108,7 @@ export function NotificationButton({ items = [] }: NotificationButtonProps) {
       {isOpen ? (
         <NotificationPopover
           id={popoverId}
-          items={items}
+          items={visibleItems}
           onClose={() => setIsOpen(false)}
         />
       ) : null}

@@ -35,6 +35,7 @@ type SidebarUser = {
   image: string | null;
   name: string;
   role: "Admin" | "User";
+  canManageAdmins?: boolean;
 };
 
 type MenuIconName =
@@ -257,9 +258,11 @@ function MenuContent({
   disconnected?: boolean;
 }) {
   const pathname = usePathname();
-  const menuItems = onNavigate && user?.role === "Admin"
-    ? [...MENU_ITEMS, APPROVALS_MENU_ITEM]
-    : MENU_ITEMS;
+  const menuItems: MenuItem[] = [
+    ...MENU_ITEMS,
+    ...(onNavigate && user?.role === "Admin" ? [APPROVALS_MENU_ITEM] : []),
+    ...(onNavigate && user?.canManageAdmins ? [{ href: "/admin/manage-admins", icon: "approvals" as const, label: "Manage admins", requiresAuth: true }] : []),
+  ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -407,6 +410,16 @@ function SidebarUserMenu({ user }: { user: SidebarUser }) {
               >
                 <MenuIcon name="approvals" />
                 Chart approvals
+              </Link>
+            ) : null}
+            {user.canManageAdmins ? (
+              <Link
+                href="/admin/manage-admins"
+                onClick={() => setIsOpen(false)}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[12px] font-bold text-[#555] transition hover:bg-[#f5f5f5] hover:text-[#111] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:text-[#b4b4bc] dark:hover:bg-[#2b2b2f] dark:hover:text-white"
+              >
+                <MenuIcon name="approvals" />
+                Manage admins
               </Link>
             ) : null}
             <Link

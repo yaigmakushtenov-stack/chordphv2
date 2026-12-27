@@ -19,7 +19,7 @@ export function NotificationPopover({
       id={id}
       role="dialog"
       aria-label="Notifications"
-      className="absolute right-0 top-full z-50 mt-2 w-[min(360px,calc(100vw-1rem))] overflow-hidden rounded-2xl border border-[#dedede] bg-white shadow-[0_18px_50px_rgba(0,0,0,0.2)] dark:border-[#38383c] dark:bg-[#1d1d20]"
+      className="fixed inset-x-2 top-16 z-50 mt-2 w-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-[360px] overflow-hidden rounded-2xl border border-[#dedede] bg-white shadow-[0_18px_50px_rgba(0,0,0,0.2)] dark:border-[#38383c] dark:bg-[#1d1d20]"
     >
       <div className="flex items-center justify-between border-b border-[#ececec] px-4 py-3.5 dark:border-[#343438]">
         <div>
@@ -27,7 +27,7 @@ export function NotificationPopover({
             Notifications
           </p>
           <p className="mt-0.5 text-[10px] text-[#858585] dark:text-[#92929a]">
-            Events and band activity
+            Chart submissions and approvals
           </p>
         </div>
         <button
@@ -77,7 +77,7 @@ export function NotificationPopover({
             You&apos;re all caught up
           </p>
           <p className="mt-1 max-w-[240px] text-[11px] leading-4 text-[#777] dark:text-[#92929a]">
-            Band invitations, event reminders, and important updates will appear here.
+            New chart submissions and approval notices will appear here.
           </p>
         </div>
       )}
