@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as jsxRuntime from "react/jsx-runtime";
 
 function loadSource(path, dependencies, window) {
   const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   });
   const testModule = { exports: {} };
   new Function("require", "module", "exports", "window", outputText)((name) => {
@@ -143,4 +146,62 @@ test("selecting a new A disarms the previous loop until a valid new B is chosen"
   f.at(11); f.practice.setEnd(); f.update();
   assert.deepEqual(f.practice.loop, { start: 4, end: 11, enabled: true });
   assert.equal(f.audio.currentTime, 4);
+});
+
+function renderPracticeControls(practice) {
+  let id = 0;
+  const { AudioPracticeControls } = loadSource("src/components/shared/audio-practice-controls.tsx", {
+    react: {
+      useState: (initial) => [typeof initial === "boolean" ? true : initial, () => {}],
+      useId: () => `fixture-${++id}`,
+    },
+    "react/jsx-runtime": jsxRuntime,
+    "@/lib/client/audio-practice-store": { PRACTICE_SPEEDS: [0.5, 0.65, 0.75, 0.85, 1] },
+  });
+  return renderToStaticMarkup(createElement(AudioPracticeControls, { practice }));
+}
+
+function checkMarkerButtons(practice, expectedA, expectedB, expectedRepeat) {
+  const markup = renderPracticeControls(practice);
+  const marker = label => {
+    const match = markup.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`));
+    assert.ok(match, label);
+    return match[0];
+  };
+  const a = marker("Set loop start A at current position");
+  const b = marker("Set loop end B at current position");
+  const repeat = marker(expectedRepeat ? "Turn A–B loop off" : "Turn A–B loop on");
+  for (const [button, selected] of [[a, expectedA], [b, expectedB]]) {
+    assert.ok(button.includes(`aria-pressed="${selected}"`));
+    assert.ok(button.includes("rounded-full"));
+    assert.equal(button.includes("bg-[#fff0f3]"), selected);
+    assert.equal(button.includes("dark:bg-[#3a111d]"), selected);
+    assert.equal(button.includes(" border-[#ed1746] "), selected);
+  }
+  assert.equal(/\sdisabled=""/.test(b), !expectedA);
+  assert.ok(repeat.includes(`aria-pressed="${expectedRepeat}"`));
+  assert.equal(repeat.includes("bg-[#ed1746]"), expectedRepeat);
+}
+
+test("marker highlights follow the actual A/B points, including A at zero and repeat off", () => {
+  const f = fixture({ paused: true });
+  checkMarkerButtons(f.practice, false, false, false);
+  f.at(0); f.practice.setStart(); f.update();
+  checkMarkerButtons(f.practice, true, false, false);
+  f.at(0.2); f.practice.setEnd(); f.update();
+  checkMarkerButtons(f.practice, true, false, false);
+  f.at(8); f.practice.setEnd(); f.update();
+  checkMarkerButtons(f.practice, true, true, true);
+  f.practice.toggleLoop(); f.update();
+  checkMarkerButtons(f.practice, true, true, false);
+  f.at(10); f.practice.setStart(); f.update();
+  checkMarkerButtons(f.practice, true, false, false);
+  f.practice.clearLoop(); f.update();
+  checkMarkerButtons(f.practice, false, false, false);
+});
+
+test("loading a saved loop highlights both markers and repeat", () => {
+  const f = fixture({ paused: true });
+  f.practice.loadMarker({ id: "fixture", label: "Chorus", start: 3, end: 14 }); f.update();
+  checkMarkerButtons(f.practice, true, true, true);
 });

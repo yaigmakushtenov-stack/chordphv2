@@ -10,6 +10,7 @@ type AudioPracticeControlsProps = {
 };
 
 const buttonClassName = "inline-flex min-h-9 items-center justify-center rounded-full border border-[#d9d9d9] bg-white text-[11px] font-bold text-[#333] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#e4e4e7] dark:hover:border-[#fb7185] dark:hover:text-[#fb7185]";
+const selectedMarkerClassName = "inline-flex min-h-9 items-center justify-center rounded-full border border-[#ed1746] bg-[#fff0f3] text-[11px] font-bold text-[#c90f39] transition hover:bg-[#ffe2e7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#fb7185] dark:bg-[#3a111d] dark:text-[#fb7185] dark:hover:bg-[#481a25]";
 
 export function AudioPracticeControls({ practice }: AudioPracticeControlsProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -18,6 +19,8 @@ export function AudioPracticeControls({ practice }: AudioPracticeControlsProps) 
   const speedId = useId();
   const nameId = useId();
   const hasAudio = practice.duration > 0;
+  const startSet = practice.loop.start !== null;
+  const endSet = practice.loop.end !== null;
 
   function saveLoop(): void {
     if (practice.canLoop && practice.saveMarker(label)) setLabel("");
@@ -54,8 +57,8 @@ export function AudioPracticeControls({ practice }: AudioPracticeControlsProps) 
               </select>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2 text-[#555] dark:text-[#d4d4d8]"><path d="m6 9 6 6 6-6" /></svg>
             </div>
-            <button type="button" disabled={!hasAudio} onClick={practice.setStart} className={`${buttonClassName} min-w-0 px-0`} aria-label="Set loop start A at current position" title={`Set A · ${formatPracticeTime(practice.loop.start)}`}>A</button>
-            <button type="button" disabled={!hasAudio || practice.loop.start === null} onClick={practice.setEnd} className={`${buttonClassName} min-w-0 px-0`} aria-label="Set loop end B at current position" title={`Set B · ${formatPracticeTime(practice.loop.end)}`}>B</button>
+            <button type="button" disabled={!hasAudio} onClick={practice.setStart} className={`${startSet ? selectedMarkerClassName : buttonClassName} min-w-0 px-0`} aria-label="Set loop start A at current position" aria-pressed={startSet} title={`Set A · ${formatPracticeTime(practice.loop.start)}`}>A</button>
+            <button type="button" disabled={!hasAudio || !startSet} onClick={practice.setEnd} className={`${endSet ? selectedMarkerClassName : buttonClassName} min-w-0 px-0`} aria-label="Set loop end B at current position" aria-pressed={endSet} title={`Set B · ${formatPracticeTime(practice.loop.end)}`}>B</button>
             <button
               type="button"
               disabled={!practice.canLoop}
