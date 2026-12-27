@@ -53,6 +53,7 @@ const MAX_CHART_FONT_SIZE = 18;
 
 export function AnnotationViewer({
   canDeleteChordChart = false,
+  canEditSubmittedChart = false,
   mediaLinkConfiguration,
   quickAddSetLists,
   songNavigation,
@@ -62,6 +63,7 @@ export function AnnotationViewer({
   songNavigation?: ChartSongNavigation;
   autoScroll?: boolean;
   canDeleteChordChart?: boolean;
+  canEditSubmittedChart?: boolean;
   mediaLinkConfiguration: MediaLinkConfiguration;
   quickAddSetLists: QuickAddSetListData[];
   setListContext?: {
@@ -353,14 +355,14 @@ export function AnnotationViewer({
                     tuning: track.tuning, capo: track.capo, tempo: track.tempo, timeSignature: track.timeSignature,
                     lyricsAndChords: track.lyricsAndChords, notes: track.notes,
                   }} />
-                  {setListContext || track.isOwner ? (
+                  {setListContext || track.isOwner || canEditSubmittedChart ? (
                     <Link
                       href={setListContext
                         ? `/setlists/${setListContext.setListId}/tracks/${setListContext.setListTrackId}/edit`
                         : `/track/${track.id}/annotate`}
                       className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-[12px] font-bold transition hover:bg-[#f2f2f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:hover:bg-[#343438]"
                     >
-                      Edit
+                      Edit chart
                     </Link>
                   ) : null}
                   {setListContext ? (

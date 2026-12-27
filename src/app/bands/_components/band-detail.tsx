@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import * as GroupActions from "@/actions/group-actions";
+import { BandMemberEmail } from "@/app/bands/_components/band-member-email";
 import type {
   GroupInstrument,
   GroupMembershipStatus,
@@ -26,6 +27,7 @@ import { GroupPermission } from "@/lib/groups/permissions";
 
 export type BandDetailData = {
   currentUserRole: GroupRole | null;
+  canRevealMemberEmail?: boolean;
   events: {
     eventId: string;
     eventSetListId: string;
@@ -102,9 +104,9 @@ export function BandDetail({ band }: BandDetailProps) {
                   <div className="flex min-w-0 items-center gap-3">
                     <MemberAvatar image={member.image} name={member.name} />
                     <span className="min-w-0">
-                      <span className="block truncate text-[15px] font-bold">
-                        {member.name}
-                      </span>
+                      {band.canRevealMemberEmail && member.status === "ACCEPTED" ? (
+                        <BandMemberEmail groupId={band.id} memberUserId={member.id} name={member.name} />
+                      ) : <span className="block truncate text-[15px] font-bold">{member.name}</span>}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 sm:justify-end">

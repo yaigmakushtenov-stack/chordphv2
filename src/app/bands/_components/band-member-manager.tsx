@@ -4,6 +4,7 @@ import { type FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import * as GroupActions from "@/actions/group-actions";
+import { BandMemberEmail } from "@/app/bands/_components/band-member-email";
 import type { BandDetailData } from "@/app/bands/_components/band-detail";
 import { formatGroupInstrument, GROUP_INSTRUMENT_OPTIONS } from "@/app/bands/_components/instrument-selector";
 import { showToast } from "@/components/shared/toast";
@@ -12,9 +13,10 @@ import type { GroupInstrument } from "@/generated/prisma/client";
 type BandMemberManagerProps = {
   groupId: string;
   members: BandDetailData["members"];
+  canRevealMemberEmail?: boolean;
 };
 
-export function BandMemberManager({ groupId, members }: BandMemberManagerProps) {
+export function BandMemberManager({ groupId, members, canRevealMemberEmail }: BandMemberManagerProps) {
   const router = useRouter();
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function BandMemberManager({ groupId, members }: BandMemberManagerProps) 
         {members.map((member) => (
           <div key={member.id} className="grid min-w-0 gap-3 py-4">
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-bold">{member.name}</p>
+              {canRevealMemberEmail && member.status === "ACCEPTED" ? <BandMemberEmail groupId={groupId} memberUserId={member.id} name={member.name} compact /> : <p className="truncate text-[13px] font-bold">{member.name}</p>}
               <p className="mt-1 text-[11px] text-[#666] dark:text-[#b4b4bc]">
                 {member.instrument ? formatGroupInstrument(member.instrument) : "No instrument"}
                 {" · "}<span className="capitalize">{member.role.toLowerCase()}</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import * as TrackActions from "@/actions/track-actions";
@@ -22,15 +23,15 @@ export function PendingChartReview({ trackId, trackRevision, annotationRevision,
   const [isPending, startTransition] = useTransition();
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [completed, setCompleted] = useState(false);
-  const [mode, setMode] = useState<"save" | "correct" | "reject" | null>(null);
+  const [mode, setMode] = useState<"correct" | "reject" | null>(null);
   const [note, setNote] = useState("");
   const [editedChart, setEditedChart] = useState(lyricsAndChords);
-  const previewChart = (mode === "correct" || mode === "save") ? editedChart : lyricsAndChords;
+  const previewChart = mode === "correct" ? editedChart : lyricsAndChords;
   const source = transposeChordPro(previewChart, 0, preferFlats ? "flats" : "sharps");
   const sections = parseSongChartSource(source, previewChart);
   const disabled = isPending || needsRefresh || completed;
 
-  function submit(kind: "approve" | "save" | "correct" | "reject") {
+  function submit(kind: "approve" | "correct" | "reject") {
     startTransition(async () => {
       const result = await TrackActions.reviewSubmittedChart(trackId, trackRevision, annotationRevision, { kind, note, lyricsAndChords: editedChart });
       if (!result.ok) {
@@ -39,10 +40,7 @@ export function PendingChartReview({ trackId, trackRevision, annotationRevision,
         return;
       }
       setCompleted(true);
-      if (kind === "save") {
-        showToast({ title: "Chart edits saved", description: "It remains private and pending approval.", tone: "success" });
-        router.refresh();
-      } else if (kind === "reject") {
+      if (kind === "reject") {
         const { email } = result.data;
         showToast({
           title: "Chart returned for changes",
@@ -68,7 +66,7 @@ export function PendingChartReview({ trackId, trackRevision, annotationRevision,
       ) : <p className="text-[13px] text-[#666] dark:text-[#a1a1aa]">This submission has no chart text.</p>}
       {mode ? (
         <section className="grid gap-3 rounded-xl border border-[#e4e4e4] p-4 dark:border-[#303034]">
-          {mode === "correct" || mode === "save" ? (
+          {mode === "correct" ? (
             <label className="grid gap-2 text-[13px] font-bold">
               Corrected chart
               <textarea value={editedChart} maxLength={100_000} wrap="off" rows={10} disabled={disabled}
@@ -76,12 +74,12 @@ export function PendingChartReview({ trackId, trackRevision, annotationRevision,
                 className="w-full min-w-0 rounded-lg border border-[#dedede] p-3 text-[16px] font-mono font-normal focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f] dark:bg-[#202023]" />
             </label>
           ) : null}
-          {mode !== "save" ? <label className="grid gap-2 text-[13px] font-bold">
+          <label className="grid gap-2 text-[13px] font-bold">
             Note to the uploader
             <textarea value={note} maxLength={2000} rows={4} disabled={disabled} onChange={(event) => setNote(event.target.value)}
               className="w-full min-w-0 rounded-lg border border-[#dedede] p-3 text-[16px] font-normal focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f] dark:bg-[#202023]" />
-          </label> : null}
-          <p className="text-[12px] text-[#666] dark:text-[#a1a1aa]">{mode === "save" ? "Save edits without publishing. The uploader and their authorized band can continue using the private chart." : mode === "correct"
+          </label>
+          <p className="text-[12px] text-[#666] dark:text-[#a1a1aa]">{mode === "correct"
             ? "The corrected chart will go public. The uploader can read this note on their chart."
             : "The chart will return to the uploader for edits. This note will appear on their chart and in the review email."}</p>
         </section>
@@ -97,7 +95,7 @@ export function PendingChartReview({ trackId, trackRevision, annotationRevision,
             className="rounded-full px-4 py-2 text-[13px] font-bold hover:bg-[#f5f5f5] focus-visible:outline-2 focus-visible:outline-[#ed1746] disabled:opacity-55 dark:hover:bg-[#27272a]">Back</button>
         ) : (
           <>
-            <button type="button" onClick={() => setMode("save")} disabled={disabled} className={reviewButtonClass}>Edit chart</button>
+            <Link href={`/track/${trackId}/annotate`} aria-disabled={disabled} onClick={(event) => { if (disabled) event.preventDefault(); }} className={reviewButtonClass}>Edit chart</Link>
             <button type="button" onClick={() => setMode("correct")} disabled={disabled} className={reviewButtonClass}>Correct with notes</button>
             <button type="button" onClick={() => setMode("reject")} disabled={disabled} className={reviewButtonClass}>Reject with notes</button>
           </>
@@ -105,10 +103,10 @@ export function PendingChartReview({ trackId, trackRevision, annotationRevision,
         <button
           type="button"
           onClick={() => submit(mode ?? "approve")}
-          disabled={disabled || Boolean(mode && mode !== "save" && !note.trim()) || ((mode === "correct" || mode === "save") && (!editedChart.trim() || editedChart === lyricsAndChords))}
+          disabled={disabled || Boolean(mode && !note.trim()) || (mode === "correct" && (!editedChart.trim() || editedChart === lyricsAndChords))}
           className="rounded-full bg-[#ed1746] px-5 py-2.5 text-[13px] font-bold text-white hover:bg-[#cf123b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-55 dark:hover:bg-[#ff315d]"
         >
-          {completed ? "Saved" : isPending ? "Saving…" : mode === "save" ? "Save private corrections" : mode === "correct" ? "Publish corrected chart" : mode === "reject" ? "Return for changes" : "Approve and publish"}
+          {completed ? "Saved" : isPending ? "Saving…" : mode === "correct" ? "Publish corrected chart" : mode === "reject" ? "Return for changes" : "Approve and publish"}
         </button>
       </div>
     </>

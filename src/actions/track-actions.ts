@@ -207,6 +207,51 @@ export async function saveAnnotation(
   }
 }
 
+export async function saveAdminChartDetails(input: SaveTrackDetailsActionInput, revision: string): Promise<ActionResult<SavedTrackData>> {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return actionFailure("UNAUTHENTICATED", "Sign in to edit this chart.");
+  const trackUpdatedAt = parseReviewRevision(revision);
+  if (!isTrackDetailsInput(input) || !trackUpdatedAt) return actionFailure("VALIDATION_ERROR", "Reload the chart before editing.");
+  try {
+    const track = await TrackService.saveAdminSubmittedTrackDetails({
+      ...input, ownerId: userId, trackUpdatedAt,
+      key: emptyToNull(input.key), timeSignature: emptyToNull(input.timeSignature),
+      tuning: emptyToNull(input.tuning), youtubeLink: emptyToNull(input.youtubeLink), spotifyLink: emptyToNull(input.spotifyLink),
+    });
+    revalidateAdminChart(input.trackId);
+    return actionSuccess({ updatedAt: track.updatedAt.toISOString() });
+  } catch (error) {
+    return handleTrackServiceError(error, "Chart not found.");
+  }
+}
+
+export async function saveAdminChartAnnotation(trackId: string, trackRevision: string, annotationRevision: string, lyricsAndChords: string): Promise<ActionResult<null>> {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return actionFailure("UNAUTHENTICATED", "Sign in to edit this chart.");
+  const trackUpdatedAt = parseReviewRevision(trackRevision);
+  const annotationUpdatedAt = parseReviewRevision(annotationRevision);
+  if (!isTrackId(trackId) || trackId.length > 255 || !trackUpdatedAt || !annotationUpdatedAt ||
+    typeof lyricsAndChords !== "string" || !lyricsAndChords.trim() || lyricsAndChords.length > 100_000) {
+    return actionFailure("VALIDATION_ERROR", "Enter valid chart text and reload if the chart changed.");
+  }
+  try {
+    await TrackService.saveAdminSubmittedTrackAnnotation({ userId, trackId, trackUpdatedAt, annotationUpdatedAt, lyricsAndChords });
+    revalidateAdminChart(trackId);
+    return actionSuccess(null);
+  } catch (error) {
+    return handleTrackServiceError(error, "Chart not found.");
+  }
+}
+
+function revalidateAdminChart(trackId: string) {
+  revalidatePath(`/track/${trackId}`);
+  revalidatePath("/admin/chart-approvals");
+  revalidatePath("/annotation");
+  revalidatePath("/annotation/submissions");
+  revalidatePath("/browse");
+  revalidatePath("/");
+}
+
 export async function copyPublicAnnotation(
   trackId: string,
 ): Promise<ActionResult<TrackActionData>> {
@@ -369,6 +414,18 @@ export async function dismissChartApprovalNotice(trackId: string, noticeId: stri
 
   revalidatePath("/annotation/submissions");
   return actionSuccess(null);
+}
+
+export async function dismissAllChartApprovalNotices(): Promise<ActionResult<{ dismissed: number; skipped: number }>> {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return actionFailure("UNAUTHENTICATED", "Sign in to dismiss approval notices.");
+  try {
+    const result = await TrackService.dismissAllChartApprovalNotices(userId);
+    revalidatePath("/annotation/submissions");
+    return actionSuccess(result);
+  } catch (error: unknown) {
+    return handleTrackServiceError(error, "Approval notices not found.");
+  }
 }
 
 function parseChartReviewDecision(input: unknown): Parameters<typeof TrackService.reviewSubmittedTrack>[0]["decision"] | null {

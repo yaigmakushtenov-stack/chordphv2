@@ -13,6 +13,7 @@ import { Dashboard } from "@/components/shared/dashboard";
 import { GroupMembershipPageGuard } from "@/components/shared/membership-page-guard";
 import { NameDetailsDrawer } from "@/components/shared/name-details-drawer";
 import { auth } from "@/lib/auth";
+import { canRevealBandMemberEmail } from "@/services/band-member-email-service";
 import {
   GroupService,
   type GroupDetailRecord,
@@ -47,7 +48,7 @@ export default async function BandDetailPage({
   const currentMembership = band.memberships.find(
     (membership) => membership.user.id === session.user.id,
   );
-  const bandData = toBandDetailData(band, session.user.id);
+  const bandData = { ...toBandDetailData(band, session.user.id), canRevealMemberEmail: await canRevealBandMemberEmail(session.user.id, bandId) };
 
   return (
     <GroupMembershipPageGuard membership={currentMembership}>
@@ -59,7 +60,7 @@ export default async function BandDetailPage({
               <BackLink href="/bands">Bands</BackLink>
               {currentMembership?.role === "OWNER" ? (
                 <NameDetailsDrawer entity="band" id={band.id} name={band.name}>
-                  <BandMemberManager groupId={band.id} members={bandData.members} />
+                  <BandMemberManager groupId={band.id} members={bandData.members} canRevealMemberEmail={bandData.canRevealMemberEmail} />
                 </NameDetailsDrawer>
               ) : null}
             </div>

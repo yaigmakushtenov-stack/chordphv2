@@ -25,12 +25,13 @@ export default async function TrackPage({
 
   const { trackId } = await params;
   const viewerId = session?.user?.id ?? null;
-  const [track, quickAddSetLists, canDeleteChordChart] = await Promise.all([
+  const [track, quickAddSetLists, canDeleteChordChart, canReviewCharts] = await Promise.all([
     TrackService.getViewableAnnotationTrack(trackId, viewerId),
     viewerId
       ? SetListService.listSetListsForQuickAdd(viewerId, trackId)
       : Promise.resolve([]),
     viewerId ? TrackService.isTrackSuperAdmin(viewerId) : Promise.resolve(false),
+    viewerId ? TrackService.isChartReviewer(viewerId) : Promise.resolve(false),
   ]);
 
   if (!track) {
@@ -54,6 +55,7 @@ export default async function TrackPage({
       />
       <AnnotationViewer
         canDeleteChordChart={canDeleteChordChart}
+        canEditSubmittedChart={canReviewCharts && track.visibilityStatus === "PUBLIC" && track.publicityStatus === "APPROVED"}
         mediaLinkConfiguration={getMediaLinkConfiguration()}
         autoScroll
         quickAddSetLists={quickAddSetLists}

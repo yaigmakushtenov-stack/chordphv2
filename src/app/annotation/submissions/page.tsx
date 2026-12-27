@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { DismissApprovalButton } from "@/app/annotation/submissions/_components/dismiss-approval-button";
+import { DismissApprovalButton, DismissAllApprovalMenu } from "@/app/annotation/submissions/_components/dismiss-approval-button";
 import { AppShell } from "@/components/shared/app-shell";
 import { BackLink } from "@/components/shared/back-link";
 import { Dashboard } from "@/components/shared/dashboard";
@@ -49,15 +49,18 @@ export default async function PersonalSubmissionsPage({
   return (
     <AppShell>
       <Dashboard title="My submissions" headerNavigation={<BackLink href="/annotation">Personal chord charts</BackLink>}>
-        <nav aria-label="Submission status" className="mb-4 flex flex-wrap gap-2">
+        <nav aria-label="Submission status" className="mb-4 flex items-start justify-between gap-1.5">
+          <div className="flex min-w-0 flex-wrap gap-1.5">
           {submissionTabs.map((tab) => (
             <Link key={tab.id} href={submissionsHref(tab.id)}
               aria-current={activeTab.id === tab.id ? "page" : undefined}
-              className={`${actionClass}${activeTab.id === tab.id ? " ring-2 ring-[#ed1746]" : ""}`}
+              className={`${actionClass.replace("px-4", "px-3 sm:px-4")} min-h-11${activeTab.id === tab.id ? " ring-2 ring-[#ed1746]" : ""}`}
             >
               {tab.label}
             </Link>
           ))}
+          </div>
+          {activeTab.id === "approved" && submissions.items.length ? <DismissAllApprovalMenu /> : null}
         </nav>
         {activeTab.id === "pending" ? (
           <p className="mb-4 text-[13px] text-[#666] dark:text-[#a1a1aa]">
@@ -68,8 +71,8 @@ export default async function PersonalSubmissionsPage({
           <ul className="divide-y divide-[#ececec] rounded-xl border border-[#e4e4e4] dark:divide-[#303034] dark:border-[#303034]">
             {submissions.items.map((item) => (
               <li key={item.id} className="grid min-w-0 gap-3 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className={`flex items-start justify-between gap-3 ${activeTab.id === "approved" ? "min-w-0" : "flex-wrap"}`}>
+                  <div className="min-w-0 flex-1">
                     <Link href={`/track/${item.id}`} className="rounded-sm text-[14px] font-bold break-words hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-[#ed1746]">
                       {item.title}
                     </Link>
@@ -78,7 +81,7 @@ export default async function PersonalSubmissionsPage({
                   {activeTab.id === "rejected" || activeTab.id === "pending" ? (
                     <Link href={`/track/${item.id}/annotate`} className={actionClass}>Edit chart</Link>
                   ) : item.noticeId ? (
-                    <DismissApprovalButton trackId={item.id} noticeId={item.noticeId} />
+                    <DismissApprovalButton trackId={item.id} noticeId={item.noticeId} title={item.title} />
                   ) : null}
                 </div>
                 {item.note ? (

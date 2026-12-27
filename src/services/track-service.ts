@@ -727,15 +727,135 @@ export async function dismissChartApprovalNotice(ownerId: string, trackId: strin
     },
     data: {
       updatedAt: track.updatedAt,
-      metadata: { ...toMetadataObject(track.metadata), chartApproval: { id: noticeId, dismissed: true } },
+      metadata: { ...toMetadataObject(track.metadata), chartApproval: { ...(isRecord(toMetadataObject(track.metadata).chartApproval) ? toMetadataObject(track.metadata).chartApproval as Prisma.InputJsonObject : {}), id: noticeId, dismissed: true } },
     },
   });
   if (result.count !== 1) throw new TrackAnnotationServiceError("CONFLICT", "This approval notice changed. Refresh your submissions.");
 }
 
+export async function dismissAllChartApprovalNotices(ownerId: string): Promise<{ dismissed: number; skipped: number }> {
+  const where = { ownerId: requireText(ownerId, "ownerId", 255), annotation: { isNot: null }, ...visibleApprovalNoticeWhere };
+  const tracks = await prisma.track.findMany({ where, select: { id: true, metadata: true, updatedAt: true } });
+  if (!tracks.length) return { dismissed: 0, skipped: 0 };
+  const results = await prisma.$transaction(tracks.map((track) => {
+    const metadata = toMetadataObject(track.metadata);
+    const notice = metadata.chartApproval;
+    return prisma.track.updateMany({
+      where: { ...where, id: track.id, updatedAt: track.updatedAt, AND: [{ metadata: { equals: track.metadata ?? Prisma.JsonNull } }] },
+      data: {
+        updatedAt: track.updatedAt,
+        metadata: { ...metadata, chartApproval: { ...(isRecord(notice) ? notice as Prisma.InputJsonObject : {}), id: getApprovalNoticeId(track.metadata), dismissed: true } },
+      },
+    });
+  }));
+  const dismissed = results.reduce((sum, result) => sum + result.count, 0);
+  return { dismissed, skipped: tracks.length - dismissed };
+}
+
 async function canReviewTracks(client: Pick<Prisma.TransactionClient, "betterAuthUser">, userId: string): Promise<boolean> {
   const user = await client.betterAuthUser.findUnique({ where: { id: userId }, select: { role: true } });
   return user?.role === UserRole.ADMIN;
+}
+
+const adminEditableWhere = {
+  annotation: { isNot: null },
+  OR: [pendingReviewWhere, publicApprovalWhere],
+} satisfies Prisma.TrackWhereInput;
+
+const adminEditableSelect = {
+  id: true, title: true, artistName: true, key: true, capo: true, tempo: true,
+  timeSignature: true, tuning: true, youtubeLink: true, spotifyLink: true,
+  tags: true, metadata: true, visibilityStatus: true, publicityStatus: true,
+  updatedAt: true, annotation: { select: { lyricsAndChords: true, updatedAt: true } },
+} satisfies Prisma.TrackSelect;
+
+export type AdminEditableTrack = Prisma.TrackGetPayload<{ select: typeof adminEditableSelect }>;
+
+async function canEditSubmittedCharts(client: Pick<Prisma.TransactionClient, "betterAuthUser">, userId: string): Promise<boolean> {
+  const user = await client.betterAuthUser.findUnique({
+    where: { id: userId }, select: { role: true, email: true, emailVerified: true },
+  });
+  return user?.role === UserRole.ADMIN || Boolean(user?.emailVerified && user.email.toLowerCase() === TRACK_SUPER_ADMIN_EMAIL);
+}
+
+export async function isChartReviewer(userId: string): Promise<boolean> {
+  return canEditSubmittedCharts(prisma, userId);
+}
+
+export async function getAdminEditableTrack(userId: string, trackId: string): Promise<AdminEditableTrack | null> {
+  if (!(await canEditSubmittedCharts(prisma, userId))) return null;
+  return prisma.track.findFirst({
+    where: { id: requireText(trackId, "trackId", 255), ...adminEditableWhere },
+    select: adminEditableSelect,
+  });
+}
+
+export async function saveAdminSubmittedTrackDetails(input: SaveTrackDetailsInput & { trackUpdatedAt: Date }): Promise<{ updatedAt: Date }> {
+  const values = validateTrackDetails(input);
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      if (!(await canEditSubmittedCharts(transaction, values.ownerId))) {
+        throw new TrackAnnotationServiceError("FORBIDDEN", "Only admins can edit submitted charts.");
+      }
+      const where = { id: values.trackId, updatedAt: input.trackUpdatedAt, ...adminEditableWhere };
+      const track = await transaction.track.findFirst({ where, select: { metadata: true, visibilityStatus: true, publicityStatus: true } });
+      if (!track) throw new TrackAnnotationServiceError("CONFLICT", "The chart is unavailable or changed. Reload before saving.");
+
+      const isPublic = track.visibilityStatus === VisibilityStatus.PUBLIC && track.publicityStatus === PublicityStatus.APPROVED;
+      const [primaryArtist, additionalArtists] = isPublic ? await Promise.all([
+        findOrCreateArtist(transaction, values.artistName),
+        Promise.all(values.additionalArtists.map(async (artist) => ({
+          artistId: (await findOrCreateArtist(transaction, artist.artistName)).id,
+          joinPhrase: artist.joinPhrase,
+        }))),
+      ]) : [null, []];
+      return transaction.track.update({
+        where: { ...where, AND: [{ metadata: { equals: track.metadata ?? Prisma.JsonNull } }] },
+        data: {
+          title: values.title, artistName: values.artistName, key: values.key, capo: values.capo,
+          tempo: values.tempo, timeSignature: values.timeSignature, tuning: values.tuning,
+          youtubeLink: values.youtubeLink, spotifyLink: values.spotifyLink, tags: values.tags,
+          ...(isPublic ? { artistId: primaryArtist?.id, additionalArtists: { deleteMany: {}, create: additionalArtists } } : {}),
+          metadata: { ...toMetadataObject(track.metadata), additionalArtists: values.additionalArtists },
+        },
+        select: { updatedAt: true },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2025", "P2034"].includes(error.code)) {
+      throw new TrackAnnotationServiceError("CONFLICT", "This chart changed. Reload before saving.");
+    }
+    throw error;
+  }
+}
+
+export async function saveAdminSubmittedTrackAnnotation(input: {
+  userId: string; trackId: string; trackUpdatedAt: Date; annotationUpdatedAt: Date; lyricsAndChords: string;
+}): Promise<void> {
+  const text = boundedText(input.lyricsAndChords, "Chart", 100_000);
+  if (!text.trim()) throw new TrackAnnotationServiceError("INVALID_INPUT", "Enter chart text before saving.");
+  try {
+    await prisma.$transaction(async (transaction) => {
+      if (!(await canEditSubmittedCharts(transaction, input.userId))) {
+        throw new TrackAnnotationServiceError("FORBIDDEN", "Only admins can edit submitted charts.");
+      }
+      const where = { id: input.trackId, updatedAt: input.trackUpdatedAt, ...adminEditableWhere };
+      if (!(await transaction.track.findFirst({ where, select: { id: true } }))) {
+        throw new TrackAnnotationServiceError("CONFLICT", "The chart is unavailable or changed. Reload before saving.");
+      }
+      const annotation = await transaction.trackAnnotation.updateMany({
+        where: { trackId: input.trackId, updatedAt: input.annotationUpdatedAt },
+        data: { lyricsAndChords: text },
+      });
+      if (annotation.count !== 1) throw new TrackAnnotationServiceError("CONFLICT", "This chart changed. Reload before saving.");
+      await transaction.track.update({ where, data: { updatedAt: new Date() }, select: { id: true } });
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2025", "P2034"].includes(error.code)) {
+      throw new TrackAnnotationServiceError("CONFLICT", "This chart changed. Reload before saving.");
+    }
+    throw error;
+  }
 }
 
 export async function getAdminChartReviewQueue(userId: string, offset: number, trackId: string | null, rejected = false) {
@@ -1497,6 +1617,10 @@ export const TrackService = {
   copyPublicTrackToPersonalLibrary,
   createTrackWithAnnotation,
   getAdminChartReviewQueue,
+  isChartReviewer,
+  getAdminEditableTrack,
+  saveAdminSubmittedTrackDetails,
+  saveAdminSubmittedTrackAnnotation,
   getAnnotationTrack,
   getTemporaryTrackArtists,
   getViewableAnnotationTrack,
@@ -1504,6 +1628,7 @@ export const TrackService = {
   listPersonalAnnotationTracks,
   listPersonalChartSubmissions,
   dismissChartApprovalNotice,
+  dismissAllChartApprovalNotices,
   publishAdminTrack,
   reviewSubmittedTrack,
   deliverChartRejectionEmail,

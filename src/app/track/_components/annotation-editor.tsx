@@ -48,6 +48,7 @@ type AnnotationEditorProps = {
   initialData: AnnotationEditorData;
   mode?: "create" | "edit";
   returnHref?: string;
+  adminEdit?: boolean;
 };
 
 type TrackDetailsDraft = Omit<SaveTrackDetailsActionInput, "trackId">;
@@ -75,7 +76,7 @@ type StoredAnnotationDraft = {
 const NEW_TRACK_DRAFT_KEY = "chordph:new-track-annotation:v1";
 
 const fieldClassName =
-  "mt-1.5 h-10 w-full rounded-lg border border-[#dedede] bg-white px-3 text-[13px] text-[#111] outline-none transition focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#f5f5f5] dark:focus:border-[#ed1746]";
+  "mt-1.5 h-10 w-full rounded-lg border border-[#dedede] bg-white px-3 text-[16px] sm:text-[13px] text-[#111] outline-none transition focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#f5f5f5] dark:focus:border-[#ed1746]";
 const labelClassName =
   "text-[12px] font-semibold text-[#555] dark:text-[#c4c4cc]";
 
@@ -84,10 +85,11 @@ export function AnnotationEditor({
   initialData,
   mode = "edit",
   returnHref,
+  adminEdit = false,
 }: AnnotationEditorProps) {
   const router = useRouter();
   const isCreateMode = mode === "create";
-  const [currentStep, setCurrentStep] = useState(1);
+  const [currentStep, setCurrentStep] = useState(adminEdit ? 3 : 1);
   const [artistNames, setArtistNames] = useState(initialArtistNames);
   const [details, setDetails] = useState<TrackDetailsDraft>({
     title: initialData.title,
@@ -269,10 +271,10 @@ export function AnnotationEditor({
     }
 
     startDetailsTransition(async () => {
-      const result = await TrackActions.saveDetails({
-        trackId,
-        ...details,
-      });
+      const input = { trackId, ...details };
+      const result = adminEdit
+        ? await TrackActions.saveAdminChartDetails(input, detailsSavedAt ?? "")
+        : await TrackActions.saveDetails(input);
 
       if (!result.ok) {
         showToast({
@@ -355,10 +357,9 @@ export function AnnotationEditor({
         return;
       }
 
-      const result = await TrackActions.saveAnnotation({
-        trackId: initialData.trackId,
-        ...annotation,
-      });
+      const result = adminEdit
+        ? await TrackActions.saveAdminChartAnnotation(initialData.trackId, detailsSavedAt ?? "", initialData.annotationUpdatedAt ?? "", annotation.lyricsAndChords)
+        : await TrackActions.saveAnnotation({ trackId: initialData.trackId, ...annotation });
 
       if (!result.ok) {
         showToast({
@@ -371,7 +372,7 @@ export function AnnotationEditor({
 
       showToast({
         title: "Chord chart/tab saved",
-        description: "Your lyrics, chords, and notes are up to date.",
+        description: adminEdit ? "The chart is updated. Its publication status is unchanged." : "Your lyrics, chords, and notes are up to date.",
         tone: "success",
       });
       router.replace(returnHref ?? `/track/${initialData.trackId}`);
@@ -515,7 +516,7 @@ export function AnnotationEditor({
         }
       >
       <div className="grid min-w-0 gap-4">
-        {!isCreateMode && currentStep === 2 ? (
+        {!isCreateMode && !adminEdit && currentStep === 2 ? (
           <AudioPanel title={details.title} audio={initialData.audio} />
         ) : null}
 
@@ -575,21 +576,21 @@ export function AnnotationEditor({
                   updateAnnotation("lyricsAndChords", event.target.value)
                 }
                 placeholder={"[Verse 1]\nD      G         Bm\nIn the quiet You are near"}
-                className="mt-4 min-h-[420px] w-full resize-y overflow-auto rounded-xl border border-[#dedede] bg-[#fafafa] p-4 font-mono text-[13px] leading-6 text-[#111] outline-none transition [tab-size:4] focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#f5f5f5]"
+                className="mt-4 min-h-[420px] w-full resize-y overflow-auto rounded-xl border border-[#dedede] bg-[#fafafa] p-4 font-mono text-[16px] sm:text-[13px] leading-6 text-[#111] outline-none transition [tab-size:4] focus:border-[#ed1746] focus:ring-2 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#f5f5f5]"
               />
             </section>
 
-            <section className="rounded-2xl border border-[#e4e4e4] bg-white p-4 dark:border-[#303034] dark:bg-[#171719]">
+            {!adminEdit ? <section className="rounded-2xl border border-[#e4e4e4] bg-white p-4 dark:border-[#303034] dark:bg-[#171719]">
               <Field label="Private notes">
                 <textarea
                   value={annotation.notes}
                   maxLength={20_000}
                   onChange={(event) => updateAnnotation("notes", event.target.value)}
                   placeholder="Arrangement, rehearsal, or performance notes"
-                  className="mt-1.5 min-h-28 w-full resize-y rounded-lg border border-[#dedede] bg-white p-3 text-[13px] leading-5 text-[#111] outline-none focus:border-[#ed1746] dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#f5f5f5]"
+                  className="mt-1.5 min-h-28 w-full resize-y rounded-lg border border-[#dedede] bg-white p-3 text-[16px] sm:text-[13px] leading-5 text-[#111] outline-none focus:border-[#ed1746] dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#f5f5f5]"
                 />
               </Field>
-            </section>
+            </section> : null}
 
           </>
         ) : null}
@@ -638,7 +639,7 @@ export function AnnotationEditor({
         draftReady={isDraftReady}
         canPublishDirectly={initialData.canPublishDirectly}
         onBack={goToPreviousStep}
-        onCancel={() => router.replace("/annotation")}
+        onCancel={() => router.replace(adminEdit && returnHref ? returnHref : "/annotation")}
         onNext={goToNextStep}
         onCreate={saveAnnotation}
         onPublish={publishTrack}

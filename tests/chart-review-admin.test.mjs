@@ -244,3 +244,127 @@ test("bell action derives account from verified session and never accepts a targ
     assert.deepEqual(result, userId ? [{ id: "notice" }] : []);
   }
 });
+
+test("bulk approval dismiss spans all pages, preserves metadata and skips concurrently changed notices", async () => {
+  const records = Array.from({ length: 36 }, (_, i) => ({ id: `chart-${i}`, updatedAt: revision, metadata: i === 0 ? { chartReview: { note: "Keep" } } : { chartApproval: { id: `notice-${i}`, dismissed: false, extra: "keep" }, unrelated: "keep" } }));
+  const queries = [];
+  const service = load("src/services/track-service.ts", {
+    "@/lib/prisma": {
+      track: {
+        findMany: async query => {
+          assert.equal(query.where.ownerId, "owner");
+          assert.equal(query.where.visibilityStatus, "PUBLIC");
+          assert.equal(query.where.publicityStatus, "APPROVED");
+          assert.equal(query.take, undefined);
+          assert.equal(query.skip, undefined);
+          return records;
+        },
+        updateMany: query => { queries.push(query); return query; },
+      },
+      $transaction: async ops => ops.map(q => ({ count: q.where.id === "chart-35" ? 0 : 1 })),
+    },
+    "@/lib/music/track-options": load("src/lib/music/track-options.ts"),
+    "@/services/chart-review-email-service": {},
+  });
+  assert.deepEqual(await service.dismissAllChartApprovalNotices("owner"), { dismissed: 35, skipped: 1 });
+  assert.equal(queries.length, 36);
+  for (const [i, query] of queries.entries()) {
+    assert.equal(query.where.ownerId, "owner");
+    assert.equal(query.where.publicityStatus, "APPROVED");
+    assert.deepEqual(query.where.AND[0], { metadata: { equals: records[i].metadata } });
+    assert.deepEqual(Object.keys(query.data), ["updatedAt", "metadata"]);
+    assert.equal(query.data.updatedAt, revision);
+    assert.equal(query.data.metadata.chartApproval.dismissed, true);
+    if (i === 0) assert.deepEqual(query.data.metadata.chartReview, { note: "Keep" });
+    else {
+      assert.equal(query.data.metadata.chartApproval.extra, "keep");
+      assert.equal(query.data.metadata.unrelated, "keep");
+    }
+  }
+});
+
+function adminEditFixture({ role = "ADMIN", status = "APPROVED", visibility = "PUBLIC", stale = false } = {}) {
+  const writes = [];
+  const eligible = (status === "APPROVED" && visibility === "PUBLIC") || (status === "PENDING" && visibility === "PRIVATE");
+  const track = { id: "chart", updatedAt: revision, visibilityStatus: visibility, publicityStatus: status, metadata: { chartApproval: { id: "notice", dismissed: false }, unrelated: "preserve" } };
+  const verifyScope = query => {
+    assert.deepEqual(query.where.OR.map(x => [x.visibilityStatus, x.publicityStatus]), [["PRIVATE", "PENDING"], ["PUBLIC", "APPROVED"]]);
+    assert.deepEqual(query.where.annotation, { isNot: null });
+  };
+  const db = {
+    betterAuthUser: { findUnique: async () => ({ role }) },
+    track: {
+      findFirst: async query => { verifyScope(query); return eligible && !stale ? track : null; },
+      update: async query => { verifyScope(query); writes.push(["track", query]); return { updatedAt: revision }; },
+    },
+    trackAnnotation: { updateMany: async query => { writes.push(["annotation", query]); return { count: 1 }; } },
+    artist: { findFirst: async () => ({ id: "artist" }) },
+  };
+  const service = load("src/services/track-service.ts", {
+    "@/lib/prisma": { ...db, $transaction: async fn => fn(db) },
+    "@/lib/music/track-options": load("src/lib/music/track-options.ts"),
+    "@/services/chart-review-email-service": {},
+  });
+  return { service, writes };
+}
+test("admin full editor permits pending and approved charts; denies private drafts, copies, nonadmin", async () => {
+  const cases = [
+    [{}, true], [{ status: "PENDING", visibility: "PRIVATE" }, true],
+    [{ status: "PRIVATE", visibility: "PRIVATE" }, false], [{ status: "REJECTED", visibility: "PRIVATE" }, false],
+    [{ visibility: "SETLIST_ONLY" }, false], [{ role: "USER" }, false],
+  ];
+  for (const [options, allowed] of cases) {
+    const { service, writes } = adminEditFixture(options);
+    assert.equal(Boolean(await service.getAdminEditableTrack("admin", "chart")), allowed);
+    const input = { userId: "admin", trackId: "chart", trackUpdatedAt: revision, annotationUpdatedAt: revision, lyricsAndChords: "[C]Test" };
+    if (allowed) {
+      await service.saveAdminSubmittedTrackAnnotation(input);
+      assert.deepEqual(writes[0][1].data, { lyricsAndChords: "[C]Test" });
+      assert.deepEqual(writes[0][1].where, { trackId: "chart", updatedAt: revision });
+      assert.deepEqual(Object.keys(writes[1][1].data), ["updatedAt"]);
+    } else {
+      await assert.rejects(service.saveAdminSubmittedTrackAnnotation(input), { code: options.role === "USER" ? "FORBIDDEN" : "CONFLICT" });
+      assert.equal(writes.length, 0);
+    }
+  }
+});
+
+test("admin details preserve publication state, approval metadata, chart ownership, and private notes", async () => {
+  for (const opts of [{}, { status: "PENDING", visibility: "PRIVATE" }]) {
+    const { service, writes } = adminEditFixture(opts);
+    const values = { ownerId: "admin", trackId: "chart", trackUpdatedAt: revision, title: "New title", artistName: "Artist", key: "C", capo: null, tempo: null, timeSignature: null, tuning: "Standard", youtubeLink: null, spotifyLink: null, tags: [], additionalArtists: [] };
+    await service.saveAdminSubmittedTrackDetails(values);
+    const query = writes[0][1];
+    assert.equal(query.where.updatedAt, revision);
+    assert.deepEqual(query.where.AND[0].metadata.equals.chartApproval, { id: "notice", dismissed: false });
+    assert.equal(query.data.title, "New title");
+    assert.equal(query.data.metadata.unrelated, "preserve");
+    for (const field of ["ownerId", "publicityStatus", "visibilityStatus", "notes", "musicFileId"]) assert.equal(query.data[field], undefined);
+  }
+});
+test("stale admin editor write conflicts without changing content", async () => {
+  const { service, writes } = adminEditFixture({ stale: true });
+  await assert.rejects(service.saveAdminSubmittedTrackAnnotation({ userId: "admin", trackId: "chart", trackUpdatedAt: revision, annotationUpdatedAt: revision, lyricsAndChords: "Test" }), { code: "CONFLICT" });
+  assert.equal(writes.length, 0);
+});
+
+test("verified app owner retains submitted chart edit access even without an ADMIN role flag", async () => {
+  const ownerEmail = readFileSync(new URL("../src/services/track-service.ts", import.meta.url), "utf8")
+    .match(/const TRACK_SUPER_ADMIN_EMAIL = "([^"]+)"/)[1];
+  for (const emailVerified of [true, false]) {
+    const service = load("src/services/track-service.ts", {
+      "@/lib/prisma": {
+        betterAuthUser: { findUnique: async () => ({ role: "USER", email: ownerEmail, emailVerified }) },
+        track: { findFirst: async ({ select }) => {
+          assert.equal(select.annotation.select.notes, undefined);
+          assert.equal(select.musicFile, undefined);
+          return { id: "chart" };
+        }},
+      },
+      "@/lib/music/track-options": load("src/lib/music/track-options.ts"),
+      "@/services/chart-review-email-service": {},
+    });
+    assert.equal(await service.isChartReviewer("verified-owner"), emailVerified);
+    assert.equal(Boolean(await service.getAdminEditableTrack("verified-owner", "chart")), emailVerified);
+  }
+});

@@ -10,6 +10,7 @@ import { auth } from "@/lib/auth";
 import {
   TrackService,
   type AnnotationTrack,
+  type AdminEditableTrack,
 } from "@/services/track-service";
 import type { AnnotationEditorData } from "@/types/track";
 
@@ -30,36 +31,45 @@ export default async function AnnotateTrackPage({
   }
 
   const { trackId } = await params;
-  const [track, artistNames] = await Promise.all([
+  const [ownTrack, artistNames] = await Promise.all([
     TrackService.getAnnotationTrack(session.user.id, trackId),
     TrackService.listArtistNames(),
   ]);
 
+  const adminTrack = ownTrack ? null : await TrackService.getAdminEditableTrack(session.user.id, trackId);
+  const track = ownTrack ?? adminTrack;
   if (!track) {
     notFound();
   }
+
+  const adminEdit = adminTrack !== null;
+  const returnHref = adminEdit && track.publicityStatus === "PENDING"
+    ? `/admin/chart-approvals?track=${encodeURIComponent(track.id)}`
+    : `/track/${track.id}`;
 
   return (
     <AppShell documentScroll focusMode>
       <Dashboard
         documentScroll
         headerNavigation={
-          <BackLink href="/">Back to dashboard</BackLink>
+          <BackLink href={adminEdit ? returnHref : "/"}>{adminEdit ? "Back to chart" : "Back to dashboard"}</BackLink>
         }
         eyebrow="TRACK WORKSPACE"
         title="Edit chord chart/tab"
-        description="Add song details, collaborators, lyrics, chords, and rehearsal notes. Preview transposition without changing the saved source."
+        description={adminEdit ? "Edit the chart and song details. Its review status and the uploader’s private notes stay unchanged." : "Add song details, collaborators, lyrics, chords, and rehearsal notes. Preview transposition without changing the saved source."}
       >
         <AnnotationEditor
           initialArtistNames={artistNames}
           initialData={toAnnotationEditorData(track)}
+          adminEdit={adminEdit}
+          returnHref={adminEdit ? returnHref : undefined}
         />
       </Dashboard>
     </AppShell>
   );
 }
 
-function toAnnotationEditorData(track: AnnotationTrack): AnnotationEditorData {
+function toAnnotationEditorData(track: AnnotationTrack | AdminEditableTrack): AnnotationEditorData {
   return {
     trackId: track.id,
     title: track.title,
@@ -74,8 +84,8 @@ function toAnnotationEditorData(track: AnnotationTrack): AnnotationEditorData {
     tags: track.tags,
     additionalArtists: TrackService.getTemporaryTrackArtists(track.metadata),
     lyricsAndChords: track.annotation?.lyricsAndChords ?? "",
-    notes: track.annotation?.notes ?? "",
-    audio: track.musicFile
+    notes: "owner" in track ? (track.annotation?.notes ?? "") : "",
+    audio: "musicFile" in track && track.musicFile
       ? {
           playbackUrl: `/music/files/${encodeURIComponent(track.musicFile.id)}/play`,
           originalFileName: track.musicFile.originalFileName,
@@ -85,7 +95,7 @@ function toAnnotationEditorData(track: AnnotationTrack): AnnotationEditorData {
     detailsUpdatedAt: track.updatedAt.toISOString(),
     annotationUpdatedAt: track.annotation?.updatedAt.toISOString() ?? null,
     canPublishDirectly:
-      track.owner.role === "ADMIN" &&
+      "owner" in track && track.owner.role === "ADMIN" &&
       !(
         track.visibilityStatus === "PUBLIC" &&
         track.publicityStatus === "APPROVED"

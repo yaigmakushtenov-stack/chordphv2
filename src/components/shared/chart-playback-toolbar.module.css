@@ -97,6 +97,20 @@
 }
 .toolbar .panel select:not([data-key-picker]) { font-size: 16px; }
 
+.toolbar .panel button.panelClose,
+.toolbar .panel button.panelClose:hover:not(:disabled) {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 24px;
+  line-height: 1;
+}
+
 .scrollControls {
   display: grid;
   grid-template-columns: minmax(52px, 1fr) max-content minmax(0, 1fr);
