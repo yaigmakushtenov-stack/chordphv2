@@ -677,6 +677,88 @@ const FOURTH_BASS_TEMPLATES: QualityTemplate[] = [
 ];
 
 const SLASH_CHORDS: ChordDefinition[] = [
+  slashChord("E/D", "E", "", "D", [
+    {
+      id: "e-d-xx0100",
+      frets: ["x", "x", 0, 1, 0, 0],
+      fingers: [null, null, null, 1, null, null],
+    },
+    {
+      id: "e-d-xx0454",
+      baseFret: 4,
+      frets: ["x", "x", 0, 4, 5, 4],
+      fingers: [null, null, null, 1, 3, 2],
+    },
+  ]),
+  slashChord("E/Ab", "E", "", "Ab", [
+    {
+      id: "e-ab-4x2100",
+      frets: [4, "x", 2, 1, 0, 0],
+      fingers: [4, null, 2, 1, null, null],
+    },
+    {
+      id: "e-ab-xxx100",
+      frets: ["x", "x", "x", 1, 0, 0],
+      fingers: [null, null, null, 1, null, null],
+    },
+  ]),
+  slashChord("C#sus4/Ab", "C#", "sus4", "Ab", [
+    {
+      id: "csharp-sus4-ab-4446xx",
+      baseFret: 4,
+      frets: [4, 4, 4, 6, "x", "x"],
+      fingers: [1, 1, 1, 3, null, null],
+      barres: [{ fret: 4, fromString: 6, toString: 4, finger: 1 }],
+    },
+    {
+      id: "csharp-sus4-ab-xx6674",
+      baseFret: 4,
+      frets: ["x", "x", 6, 6, 7, 4],
+      fingers: [null, null, 2, 3, 4, 1],
+    },
+  ]),
+  slashChord("F#m7/E", "F#", "m7", "E", [
+    {
+      id: "fsharp-m7-e-0x4222",
+      frets: [0, "x", 4, 2, 2, 2],
+      fingers: [null, null, 3, 1, 1, 1],
+      barres: [{ fret: 2, fromString: 3, toString: 1, finger: 1 }],
+    },
+    {
+      id: "fsharp-m7-e-002222",
+      frets: [0, 0, 2, 2, 2, 2],
+      fingers: [null, null, 1, 1, 1, 1],
+      barres: [{ fret: 2, fromString: 4, toString: 1, finger: 1 }],
+    },
+  ]),
+  slashChord("B/Eb", "B", "", "Eb", [
+    {
+      id: "b-eb-x6444x",
+      baseFret: 4,
+      frets: ["x", 6, 4, 4, 4, "x"],
+      fingers: [null, 3, 1, 1, 1, null],
+      barres: [{ fret: 4, fromString: 4, toString: 2, finger: 1 }],
+    },
+    {
+      id: "b-eb-xx1442",
+      frets: ["x", "x", 1, 4, 4, 2],
+      fingers: [null, null, 1, 3, 4, 2],
+    },
+  ]),
+  slashChord("A/C#", "A", "", "C#", [
+    {
+      id: "a-csharp-x42220",
+      frets: ["x", 4, 2, 2, 2, 0],
+      fingers: [null, 3, 1, 1, 1, null],
+      barres: [{ fret: 2, fromString: 4, toString: 2, finger: 1 }],
+    },
+    {
+      id: "a-csharp-x4x220",
+      frets: ["x", 4, "x", 2, 2, 0],
+      fingers: [null, 3, null, 1, 1, null],
+      barres: [{ fret: 2, fromString: 3, toString: 2, finger: 1 }],
+    },
+  ]),
   slashChord("D/F#", "D", "", "F#", [
     {
       id: "d-fsharp-2x0232",
