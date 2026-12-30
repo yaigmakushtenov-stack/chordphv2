@@ -6,10 +6,7 @@ import { EventLibrary } from "@/app/events/_components/event-library";
 import { AppShell } from "@/components/shared/app-shell";
 import { ServerRefreshPulse } from "@/components/shared/server-refresh-pulse";
 import { auth } from "@/lib/auth";
-import {
-  EventService,
-  type EventSummaryRecord,
-} from "@/services/event-service";
+import { listCalendarEvents } from "@/services/event-service";
 
 export const metadata: Metadata = {
   title: "Your Events | ChordPH",
@@ -23,7 +20,7 @@ export default async function EventsPage() {
     redirect("/login");
   }
 
-  const events = (await EventService.listEventsForUser(session.user.id)).map(
+  const events = (await listCalendarEvents(session.user.id)).map(
     (event) => toEventLibraryItem(event, session.user.id),
   );
 
@@ -35,11 +32,11 @@ export default async function EventsPage() {
   );
 }
 
-function toEventLibraryItem(event: EventSummaryRecord, userId: string) {
+function toEventLibraryItem(event: Awaited<ReturnType<typeof listCalendarEvents>>[number], userId: string) {
   return {
     id: event.id,
     title: event.title,
-    description: event.description,
+    bands: event.eventGroups.map(({ group }) => group.name),
     startDate: event.startDate.toISOString(),
     timezone: event.timezone,
     place: event.place,

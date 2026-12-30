@@ -225,45 +225,50 @@ export class EventServiceError extends Error {
   }
 }
 
+function visibleEvents(userId: string): Prisma.EventWhereInput {
+  const member = {
+    group: { memberships: { some: { userId, status: GroupMembershipStatus.ACCEPTED } } },
+  };
+  return {
+    OR: [
+      { ownerId: userId },
+      { eventGroups: { some: member } },
+      { eventGroupSetLists: { some: member } },
+    ],
+  };
+}
+
+export async function listCalendarEvents(userId: string) {
+  const id = requireId(userId, "userId");
+  const membership = { group: { memberships: { some: { userId: id, status: GroupMembershipStatus.ACCEPTED } } } };
+  return prisma.event.findMany({
+    where: visibleEvents(id),
+    select: {
+      id: true, ownerId: true, title: true, startDate: true, timezone: true,
+      place: true, locationAddress: true,
+      eventGroups: {
+        where: { OR: [{ event: { ownerId: id } }, membership] },
+        select: { group: { select: { name: true } } },
+        orderBy: { orderNumber: "asc" },
+      },
+      _count: {
+        select: {
+          eventSetLists: {
+            where: { OR: [{ event: { ownerId: id } }, { eventGroupSetLists: { some: membership } }] },
+          },
+        },
+      },
+    },
+    orderBy: [{ startDate: "asc" }, { id: "asc" }],
+    take: 100,
+  });
+}
+
 export async function listEventsForUser(
   userId: string,
 ): Promise<EventSummaryRecord[]> {
-  const normalizedUserId = requireText(userId, "userId", 255);
-
   return prisma.event.findMany({
-    where: {
-      OR: [
-        { ownerId: normalizedUserId },
-        {
-          eventGroups: {
-            some: {
-              group: {
-                memberships: {
-                  some: {
-                    userId: normalizedUserId,
-                    status: GroupMembershipStatus.ACCEPTED,
-                  },
-                },
-              },
-            },
-          },
-        },
-        {
-          eventGroupSetLists: {
-            some: {
-              group: {
-                memberships: {
-                  some: {
-                    userId: normalizedUserId,
-                    status: GroupMembershipStatus.ACCEPTED,
-                  },
-                },
-              },
-            },
-          },
-        },
-      ],
-    },
+    where: visibleEvents(requireId(userId, "userId")),
     select: eventSummarySelect,
     orderBy: [{ startDate: "asc" }, { id: "asc" }],
     take: 100,

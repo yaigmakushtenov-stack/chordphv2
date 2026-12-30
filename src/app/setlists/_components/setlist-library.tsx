@@ -1,209 +1,104 @@
 "use client";
 
-import Link from "next/link";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Dashboard } from "@/components/shared/dashboard";
-import { SetListDetailsDrawer, SharingStatus, type SharingOptions, type SharingLinks } from "@/app/setlists/_components/setlist-details-drawer";
-import type { SetListSummaryData } from "@/types/setlist";
+import { LibraryFilters, SortControl, newButton, focus } from "@/components/shared/library-controls";
+import type { BandSetListSummaryRecord } from "@/services/setlist-service";
+import { BandSetListLibrary, type OwnedSetList, type LibraryRow } from "./band-setlist-library";
+import { SetListDetailsDrawer, type SharingOptions } from "./setlist-details-drawer";
 
-type SetListLibraryProps = {
-  children?: ReactNode;
-  items: (SetListSummaryData & { links: SharingLinks })[];
+const filters = ["All", "My Setlists", "Band Setlists"] as const;
+const sorts = ["Recently updated", "Name A-Z", "Name Z-A"] as const;
+type Filter = typeof filters[number];
+type Sort = typeof sorts[number];
+type Props = {
+  items: OwnedSetList[];
   options: SharingOptions;
+  assignments: BandSetListSummaryRecord[];
 };
 
-export function SetListLibrary({ children, items, options }: SetListLibraryProps) {
-  const listId = useId();
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
-  const [sortMode, setSortMode] = useState<"recent" | "az" | "za">("recent");
-  const menuRef = useRef<HTMLDivElement>(null);
-  const createButtonRef = useRef<HTMLButtonElement>(null);
-  const handleCreateOpenChange = useCallback((open: boolean): void => {
-    setIsCreating(open);
-    if (!open) {
-      const trigger = createButtonRef.current ?? menuRef.current?.querySelector<HTMLButtonElement>("button");
-      trigger?.focus();
+function collectRows(items: OwnedSetList[], assignments: BandSetListSummaryRecord[], filter: Filter, sort: Sort) {
+  const rows = new Map<string, LibraryRow>();
+  const owned = new Map(items.map(item => [item.id, item]));
+  if (filter !== "Band Setlists") {
+    for (const item of items) {
+      rows.set(item.id, {
+        id: item.id, title: item.title, tracks: item.trackCount, updated: Date.parse(item.updatedAt),
+        owner: item, href: "/setlists/" + item.id,
+        dates: item.links.flatMap<LibraryRow["dates"][number]>(({ event, eventGroupSetLists }) =>
+          eventGroupSetLists.length
+            ? eventGroupSetLists.map(({ group }) => ({ event, group }))
+            : [{ event, group: null }]),
+      });
     }
-  }, []);
-  const sortedItems = useMemo(() => {
-    const nextItems = [...items];
-
-    if (sortMode === "az") {
-      return nextItems.sort((a, b) => a.title.localeCompare(b.title));
+  }
+  if (filter !== "My Setlists") {
+    for (const { id, setList, event, group } of assignments) {
+      const href = "/setlists/bands/" + id;
+      const row: LibraryRow = rows.get(setList.id) ?? {
+        id: setList.id, title: setList.title, tracks: setList._count.tracks,
+        updated: setList.updatedAt.getTime(), owner: owned.get(setList.id), href, dates: [],
+      };
+      const match = row.dates.find(date => date.event.id === event.id && date.group?.id === group.id);
+      if (match) match.href = href;
+      else row.dates.push({ event, group, href });
+      rows.set(row.id, row);
     }
+  }
+  return Array.from(rows.values()).sort((a, b) => {
+    if (sort === "Recently updated") return b.updated - a.updated;
+    return a.title.localeCompare(b.title) * (sort === "Name A-Z" ? 1 : -1);
+  });
+}
 
-    if (sortMode === "za") {
-      return nextItems.sort((a, b) => b.title.localeCompare(a.title));
+function subscribe(listener: () => void) {
+  window.addEventListener("storage", listener);
+  window.addEventListener("chordph:view", listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener("chordph:view", listener);
+  };
+}
+
+export function SetListLibrary({ items, options, assignments }: Props) {
+  const [filter, setFilter] = useState<Filter>("All");
+  const [sort, setSort] = useState<Sort>("Recently updated");
+  const [drawer, setDrawer] = useState<"new" | OwnedSetList | null>(null);
+  const key = "chordph:setlist-view:" + options.userId;
+  const [fallback, setFallback] = useState<boolean | null>(null);
+  const compact = useSyncExternalStore(subscribe, () => {
+    if (fallback !== null) return fallback;
+    try { return localStorage.getItem(key) === "compact"; }
+    catch { return false; }
+  }, () => false);
+
+  function switchView(): void {
+    try {
+      localStorage.setItem(key, compact ? "groups" : "compact");
+      setFallback(null);
+      window.dispatchEvent(new Event("chordph:view"));
+    } catch {
+      setFallback(!compact);
     }
+  }
 
-    return nextItems.sort(
-      (a, b) =>
-        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    );
-  }, [items, sortMode]);
-  const visibleItems = isExpanded ? sortedItems : sortedItems.slice(0, 3);
-
-  useEffect(() => {
-    if (!isMenuOpen) {
-      return;
-    }
-
-    function handlePointerDown(event: PointerEvent): void {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
-        setIsMenuOpen(false);
-      }
-    }
-
-    window.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isMenuOpen]);
-
-  return (
-    <Dashboard
-      mobileDocumentScroll
-      eyebrow="SETLISTS"
-      title="Plan what you’ll play"
-      description="Organize your own setlists and find the setlists assigned to your bands."
-      headerActions={
-        <div ref={menuRef} className="relative">
-          <button
-            type="button"
-            aria-label="Create and sort setlists"
-            aria-haspopup="menu"
-            aria-expanded={isMenuOpen}
-            onClick={() => setIsMenuOpen((current) => !current)}
-            className="flex size-9 items-center justify-center rounded-full border border-[#d9d9d9] text-[#555] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f] dark:text-[#d4d4d8]"
-          >
-            <span aria-hidden="true" className="text-[20px] leading-none">
-              ⋮
-            </span>
-          </button>
-          {isMenuOpen ? (
-            <div
-              role="menu"
-              className="absolute right-0 top-full z-30 mt-2 w-52 overflow-hidden rounded-xl border border-[#dedede] bg-white p-1.5 shadow-[0_14px_35px_rgba(0,0,0,0.16)] dark:border-[#3a3a3f] dark:bg-[#202023]"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => { setIsCreating(true); setIsMenuOpen(false); }}
-                className="flex w-full items-center rounded-lg px-3 py-2 text-left text-[12px] font-bold transition hover:bg-[#f4f4f4] focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:hover:bg-[#2a2a2e]"
-              >
-                New setlist
-              </button>
-              <div className="my-1 border-t border-[#e8e8e8] dark:border-[#343438]" />
-              <p className="px-3 py-1 text-[10px] font-black uppercase tracking-[0.13em] text-[#777] dark:text-[#a1a1aa]">
-                Sort order
-              </p>
-              {([
-                ["recent", "Recently updated"],
-                ["az", "Name A–Z"],
-                ["za", "Name Z–A"],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={sortMode === value}
-                  onClick={() => {
-                    setSortMode(value);
-                    setIsMenuOpen(false);
-                  }}
-                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-[12px] transition hover:bg-[#f4f4f4] focus-visible:outline-2 focus-visible:outline-[#ed1746] aria-checked:font-bold aria-checked:text-[#c61039] dark:hover:bg-[#2a2a2e] dark:aria-checked:text-[#ff7492]"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      }
-    >
-      <div className="grid gap-6">
-        <div className="grid gap-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-[15px] font-bold">Your Setlists</h2>
-              <p className="mt-1 text-[12px] text-[#717171] dark:text-[#a1a1aa]">
-                {items.length} {items.length === 1 ? "setlist" : "setlists"}
-              </p>
-            </div>
-            {items.length === 0 ? (
-              <button
-                ref={createButtonRef}
-                type="button"
-                aria-haspopup="dialog"
-                aria-expanded={isCreating}
-                onClick={() => { setIsCreating(true); setIsMenuOpen(false); }}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#ed1746] px-4 text-[12px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746]"
-              >
-                <span aria-hidden="true" className="text-base font-medium leading-none">+</span>
-                New setlist
-              </button>
-            ) : null}
-          </div>
-          {isCreating && <SetListDetailsDrawer options={options} onClose={() => handleCreateOpenChange(false)} />}
-
-          {items.length ? (
-            <section aria-label="Your setlists">
-              <div id={listId} className="divide-y divide-[#e9e9e9] border-y border-[#e9e9e9] dark:divide-[#303034] dark:border-[#303034]">
-                {visibleItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex min-w-0 items-center gap-2 px-2 py-2 sm:px-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                    <Link
-                      href={`/setlists/${item.id}`}
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-2 transition hover:bg-[#fafafa] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ed1746] sm:px-2 dark:hover:bg-[#1f1f22]"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-bold hover:text-[#ed1746]">
-                          {item.title}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full bg-[#f1f1f1] px-3 py-1.5 text-[11px] font-bold dark:bg-[#28282c]">
-                        {item.trackCount}{" "}
-                        {item.trackCount === 1 ? "track" : "tracks"}
-                      </span>
-                    </Link>
-                    <SharingStatus item={item} options={options} />
-                    </div>
-                    <Link href={`/setlists/${item.id}?edit=1`} aria-label={`Edit setlist ${item.title}`} className="shrink-0 rounded-full border border-zinc-300 px-3 py-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-zinc-700">Edit</Link>
-                  </div>
-                ))}
-              </div>
-              {items.length > 3 ? (
-                <button type="button" aria-expanded={isExpanded} aria-controls={listId} aria-label={isExpanded ? "Show less personal setlists" : `Show more personal setlists (${items.length - 3} more)`} onClick={() => setIsExpanded((current) => !current)} className="mt-3 inline-flex h-9 items-center justify-center rounded-full border border-[#d9d9d9] px-4 text-[12px] font-bold transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f]">
-                  {isExpanded ? "Show less" : `Show more (${items.length - 3})`}
-                </button>
-              ) : null}
-            </section>
-          ) : (
-            <section className="rounded-2xl border border-dashed border-[#d9d9d9] bg-white px-4 py-6 text-center dark:border-[#3a3a3f] dark:bg-[#171719]">
-              <h2 className="text-[16px] font-bold">No setlists yet</h2>
-              <p className="mx-auto mt-2 max-w-md text-[13px] leading-5 text-[#666] dark:text-[#b4b4bc]">
-                Create your first setlist, then add tracks and arrange the playing order.
-              </p>
-            </section>
-          )}
-        </div>
-        {children}
-      </div>
-    </Dashboard>
-  );
+  const rows = useMemo(() => collectRows(items, assignments, filter, sort), [items, assignments, filter, sort]);
+  return <Dashboard title="Setlists" mobileDocumentScroll
+    titleAction={<button className={newButton} onClick={() => setDrawer("new")} aria-label="New setlist">+ New</button>}
+    toolbar={<LibraryFilters labels={filters} value={filter} onChange={setFilter}>
+      <button type="button" className={focus + " flex min-h-9 items-center gap-1.5 px-2 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800"}
+        onClick={switchView} aria-label={compact ? "Switch to band groups" : "Switch to compact list"}>
+        <svg className="size-4" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+          <path d={compact ? "M2 4h16M2 10h16M2 16h16" : "M2 3h16M6 7h12M2 13h16M6 17h12"} />
+        </svg>
+        {compact ? "Compact" : "Grouped"}
+      </button>
+      <SortControl labels={sorts} value={sort} onChange={setSort} />
+    </LibraryFilters>}>
+    {rows.length ? <BandSetListLibrary rows={rows} compact={compact} manage={setDrawer} /> :
+      <p className="py-10 text-center text-sm text-zinc-600 dark:text-zinc-300">
+        {filter === "Band Setlists" ? "No setlists assigned to your bands yet." : "Use + New to create your first setlist."}
+      </p>}
+    {drawer && <SetListDetailsDrawer item={drawer === "new" ? undefined : drawer} options={options} onClose={() => setDrawer(null)} />}
+  </Dashboard>;
 }

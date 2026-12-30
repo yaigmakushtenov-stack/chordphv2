@@ -37,10 +37,12 @@ const setListSummarySelect = {
 
 const bandSetListSummarySelect = {
   id: true,
-  group: { select: { name: true } },
-  event: { select: { title: true } },
+  group: { select: { id: true, name: true } },
+  event: { select: { id: true, title: true, startDate: true, timezone: true } },
   setList: {
     select: {
+      id: true,
+      updatedAt: true,
       title: true,
       _count: { select: { tracks: true } },
     },

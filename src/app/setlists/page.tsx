@@ -4,7 +4,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { SetListLibrary } from "@/app/setlists/_components/setlist-library";
-import { BandSetListLibrary } from "@/app/setlists/_components/band-setlist-library";
 import { AppShell } from "@/components/shared/app-shell";
 import { auth } from "@/lib/auth";
 import {
@@ -38,9 +37,7 @@ export default async function SetListsPage() {
 
   return (
     <AppShell mobileDocumentScroll>
-      <SetListLibrary options={options} items={setLists}>
-        <BandSetListLibrary items={bandSetLists} />
-      </SetListLibrary>
+      <SetListLibrary options={options} items={setLists} assignments={bandSetLists} />
     </AppShell>
   );
 }
