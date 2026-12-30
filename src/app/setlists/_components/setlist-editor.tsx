@@ -137,14 +137,12 @@ export function SetListEditor({ setList, canEditArrangements, isEditing = false,
                   <Link
                     href={`/setlists/${setList.id}/tracks/${item.id}/edit${isEditing ? "?returnTo=edit" : ""}`}
                     aria-label={`Edit arrangement for song ${index + 1}, ${item.title}, in this setlist`}
-                    title="Edit this setlist entry only"
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-zinc-300 px-3 text-xs font-semibold transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-zinc-700 dark:hover:border-rose-400 dark:hover:text-rose-400"
+                    title="Edit arrangement for this setlist entry only"
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-zinc-300 transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-zinc-700 dark:hover:border-rose-400 dark:hover:text-rose-400"
                   >
                     <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
                       <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4" />
                     </svg>
-                    <span className="hidden sm:inline">Edit arrangement</span>
-                    <span className="sm:hidden">Edit</span>
                   </Link>
                 ) : null}
                 {isEditing ? <div className="flex flex-wrap items-center gap-1 pl-12 sm:pl-0">

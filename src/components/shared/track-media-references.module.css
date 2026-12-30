@@ -1,0 +1,90 @@
+.slot {
+  margin-top: 0.75rem;
+}
+
+.player,
+.placeholder {
+  overflow: hidden;
+  border: 1px solid #dedede;
+  border-radius: 0.75rem;
+  background: #000;
+}
+
+:global(.dark) .player,
+:global(.dark) .placeholder {
+  border-color: #3a3a3f;
+}
+
+.toggle,
+.placeholder {
+  display: none;
+}
+
+@media (min-width: 720px) and (min-height: 500px) {
+  [data-chart-scrolling] .slot .placeholder,
+  .slot[data-keep-floating] .placeholder {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    min-height: 202px;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 0.875rem;
+  }
+
+  [data-chart-scrolling] .slot .player,
+  .slot[data-keep-floating] .player {
+    position: fixed;
+    z-index: 30;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    width: clamp(20rem, 28vw, 26rem);
+    box-shadow: 0 8px 32px rgb(0 0 0 / 32%);
+  }
+
+  [data-chart-scrolling] .slot .toggle,
+  .slot[data-keep-floating] .toggle {
+    display: flex;
+    width: 100%;
+    min-height: 40px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0 0.875rem;
+    background: #18181b;
+    color: white;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  [data-chart-scrolling] .slot .toggle:hover,
+  .slot[data-keep-floating] .toggle:hover {
+    background: #303034;
+  }
+
+  [data-chart-scrolling] .slot .toggle:focus-visible,
+  .slot[data-keep-floating] .toggle:focus-visible {
+    outline: 2px solid #ff83a2;
+    outline-offset: -3px;
+  }
+
+  [data-chart-scrolling] .slot .player[data-minimized="true"],
+  .slot[data-keep-floating] .player[data-minimized="true"] {
+    width: max-content;
+    border-radius: 999px;
+  }
+
+  [data-chart-scrolling] .slot .player[data-minimized="true"] iframe,
+  .slot[data-keep-floating] .player[data-minimized="true"] iframe {
+    position: absolute;
+    visibility: hidden;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 500px) {
+  [data-chart-scrolling] .slot .player,
+  .slot[data-keep-floating] .player {
+    width: 304px;
+  }
+}

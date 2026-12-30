@@ -7,6 +7,7 @@ import * as TrackActions from "@/actions/track-actions";
 import { TrackAudioAttachment } from "@/app/track/_components/audio/track-audio-attachment";
 import { PracticeAudioPlayer } from "@/components/shared/practice-audio-player";
 import type { MediaLinkConfiguration, TrackMediaData } from "@/types/media-link";
+import styles from "./track-media-references.module.css";
 
 type MediaTrack = TrackMediaData & { title: string } & (
   | { id: string; isOwner: boolean }
@@ -25,94 +26,85 @@ export function TrackMediaReferences({ track, configuration }: {
     ? getYouTubeVideoId(track.youtubeLink)
     : null;
   return (
-    <div className="@container/media mt-4 w-full min-w-0 max-w-[560px]">
-      <div className="grid grid-cols-3 items-start gap-1 @[360px]/media:gap-2">
-        {track.youtubeLink ? (
-          youtubeVideoId ? (
-            <button
-              type="button"
-              aria-expanded={isYouTubePlayerOpen}
-              aria-label={isYouTubePlayerOpen ? "Hide YouTube player" : "Play YouTube"}
-              title={isYouTubePlayerOpen ? "Hide YouTube player" : "Play YouTube"}
-              onClick={() => setIsYouTubePlayerOpen((open) => !open)}
-              className={`inline-flex h-9 min-w-0 items-center justify-center gap-1 font-sans @[360px]/media:gap-2 rounded-full border px-1 @[360px]/media:px-2 text-[11px] font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] ${
-                isYouTubePlayerOpen
-                  ? "border-[#ff0000] bg-[#ff0000] text-white"
-                  : "border-red-200 bg-red-50 text-red-700 hover:border-[#ff0000] dark:border-red-950 dark:bg-red-950/30 dark:text-red-300"
-              }`}
-            >
-              <span className="flex size-5 items-center justify-center rounded-full bg-[#ff0000] text-white">
-                <YouTubeIcon />
-              </span>
-              <span><span className="hidden @[480px]/media:inline">{isYouTubePlayerOpen ? "Hide " : "Play "}</span>YouTube</span>
-            </button>
+    <div className="mt-4 w-full min-w-0 max-w-[560px]">
+      <div className="@container/media">
+        <div className="grid grid-cols-3 items-start gap-1 @[360px]/media:gap-2">
+          {track.youtubeLink ? (
+            youtubeVideoId ? (
+              <button
+                type="button"
+                aria-expanded={isYouTubePlayerOpen}
+                aria-label={isYouTubePlayerOpen ? "Hide YouTube player" : "Play YouTube"}
+                title={isYouTubePlayerOpen ? "Hide YouTube player" : "Play YouTube"}
+                onClick={() => setIsYouTubePlayerOpen((open) => !open)}
+                className={`inline-flex h-9 min-w-0 items-center justify-center gap-1 font-sans @[360px]/media:gap-2 rounded-full border px-1 @[360px]/media:px-2 text-[11px] font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] ${
+                  isYouTubePlayerOpen
+                    ? "border-[#ff0000] bg-[#ff0000] text-white"
+                    : "border-red-200 bg-red-50 text-red-700 hover:border-[#ff0000] dark:border-red-950 dark:bg-red-950/30 dark:text-red-300"
+                }`}
+              >
+                <span className="flex size-5 items-center justify-center rounded-full bg-[#ff0000] text-white">
+                  <YouTubeIcon />
+                </span>
+                <span><span className="hidden @[480px]/media:inline">{isYouTubePlayerOpen ? "Hide " : "Play "}</span>YouTube</span>
+              </button>
+            ) : (
+              <MediaExternalLink
+                href={track.youtubeLink}
+                label="Open YouTube"
+                provider="youtube"
+                trackTitle={track.title}
+              />
+            )
           ) : (
+            <MissingMediaLink track={track} provider="youtube" canAutoFind={configuration?.youtube === true} />
+          )}
+          {track.spotifyLink ? (
             <MediaExternalLink
-              href={track.youtubeLink}
-              label="Open YouTube"
-              provider="youtube"
+              href={track.spotifyLink}
+              label="Open Spotify"
+              provider="spotify"
               trackTitle={track.title}
             />
-          )
-        ) : (
-          <MissingMediaLink track={track} provider="youtube" canAutoFind={configuration?.youtube === true} />
-        )}
-        {track.spotifyLink ? (
-          <MediaExternalLink
-            href={track.spotifyLink}
-            label="Open Spotify"
-            provider="spotify"
-            trackTitle={track.title}
-          />
-        ) : (
-          <MissingMediaLink track={track} provider="spotify" canAutoFind={configuration?.spotify === true} />
-        )}
-        {track.audio ? (
-          <button
-            type="button"
-            aria-expanded={isAudioPlayerOpen}
-            aria-controls={audioPlayerId}
-            aria-label={isAudioPlayerOpen ? "Hide MP3 player" : "Show MP3 player"}
-            title={isAudioPlayerOpen ? "Hide MP3 player" : "Show MP3 player"}
-            onClick={() => {
-              setHasOpenedAudioPlayer(true);
-              setIsAudioPlayerOpen((open) => !open);
-            }}
-            className={`inline-flex h-9 min-w-0 items-center justify-center gap-1 font-sans @[360px]/media:gap-2 rounded-full border px-1 @[360px]/media:px-2 text-[11px] font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] ${isAudioPlayerOpen
-              ? "border-[#ed1746] bg-[#fff0f3] text-[#ed1746] hover:bg-[#ffe4ea] dark:border-[#ed1746] dark:bg-[#3a111d] dark:text-[#fb7185] dark:hover:bg-[#501426]"
-              : "border-[#dedede] bg-white text-[#555] hover:border-[#ed1746] hover:text-[#ed1746] dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#d4d4d8] dark:hover:border-[#fb7185] dark:hover:text-[#fb7185]"}`}
-          >
-            <AudioIcon />
-            <span><span className="hidden @[480px]/media:inline">{isAudioPlayerOpen ? "Hide " : "Show "}</span>MP3</span>
-          </button>
-        ) : null}
-        {track.isOwner && !track.audio ? (
-          <TrackAudioAttachment
-            icon={<AudioIcon muted />}
-            onAttach={(musicFileId) =>
-              TrackActions.attachAudio({ trackId: track.id, musicFileId })
-            }
-          />
-        ) : null}
-        {!track.isOwner && !track.audio ? (
-          <span title="MP3 not added" aria-label="MP3 not added" className="inline-flex h-9 min-w-0 items-center justify-center gap-1 font-sans @[360px]/media:gap-2 rounded-full border border-dashed border-[#dedede] bg-white px-1 @[360px]/media:px-2 text-[11px] font-black text-[#777] dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#a1a1aa]">
-            <AudioIcon muted /> <span>MP3<span className="hidden @[480px]/media:inline"> not added</span></span>
-          </span>
-        ) : null}
-      </div>
-
-      {isYouTubePlayerOpen && youtubeVideoId ? (
-        <div className="mt-3 overflow-hidden rounded-xl border border-[#dedede] bg-black dark:border-[#3a3a3f]">
-          <iframe
-            src={`https://www.youtube.com/embed/${youtubeVideoId}?playsinline=1`}
-            title={`${track.title} on YouTube`}
-            loading="lazy"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            className="aspect-video min-h-[200px] w-full"
-          />
+          ) : (
+            <MissingMediaLink track={track} provider="spotify" canAutoFind={configuration?.spotify === true} />
+          )}
+          {track.audio ? (
+            <button
+              type="button"
+              aria-expanded={isAudioPlayerOpen}
+              aria-controls={audioPlayerId}
+              aria-label={isAudioPlayerOpen ? "Hide MP3 player" : "Show MP3 player"}
+              title={isAudioPlayerOpen ? "Hide MP3 player" : "Show MP3 player"}
+              onClick={() => {
+                setHasOpenedAudioPlayer(true);
+                setIsAudioPlayerOpen((open) => !open);
+              }}
+              className={`inline-flex h-9 min-w-0 items-center justify-center gap-1 font-sans @[360px]/media:gap-2 rounded-full border px-1 @[360px]/media:px-2 text-[11px] font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] ${isAudioPlayerOpen
+                ? "border-[#ed1746] bg-[#fff0f3] text-[#ed1746] hover:bg-[#ffe4ea] dark:border-[#ed1746] dark:bg-[#3a111d] dark:text-[#fb7185] dark:hover:bg-[#501426]"
+                : "border-[#dedede] bg-white text-[#555] hover:border-[#ed1746] hover:text-[#ed1746] dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#d4d4d8] dark:hover:border-[#fb7185] dark:hover:text-[#fb7185]"}`}
+            >
+              <AudioIcon />
+              <span><span className="hidden @[480px]/media:inline">{isAudioPlayerOpen ? "Hide " : "Show "}</span>MP3</span>
+            </button>
+          ) : null}
+          {track.isOwner && !track.audio ? (
+            <TrackAudioAttachment
+              icon={<AudioIcon muted />}
+              onAttach={(musicFileId) =>
+                TrackActions.attachAudio({ trackId: track.id, musicFileId })
+              }
+            />
+          ) : null}
+          {!track.isOwner && !track.audio ? (
+            <span title="MP3 not added" aria-label="MP3 not added" className="inline-flex h-9 min-w-0 items-center justify-center gap-1 font-sans @[360px]/media:gap-2 rounded-full border border-dashed border-[#dedede] bg-white px-1 @[360px]/media:px-2 text-[11px] font-black text-[#777] dark:border-[#3a3a3f] dark:bg-[#202023] dark:text-[#a1a1aa]">
+              <AudioIcon muted /> <span>MP3<span className="hidden @[480px]/media:inline"> not added</span></span>
+            </span>
+          ) : null}
         </div>
+      </div>
+      {isYouTubePlayerOpen && youtubeVideoId ? (
+        <YouTubePlayer key={youtubeVideoId} videoId={youtubeVideoId} title={track.title} />
       ) : null}
 
       {track.audio ? (
@@ -192,6 +184,42 @@ function MediaExternalLink({
       <span className="@[480px]/media:hidden">{isYouTube ? "YouTube" : "Spotify"}</span>
       <span className="hidden @[480px]/media:inline">{label}</span>
     </a>
+  );
+}
+
+function YouTubePlayer({ videoId, title }: { videoId: string; title: string }) {
+  const [minimized, setMinimized] = useState(false);
+  const playerId = useId();
+
+  return (
+    <div data-youtube-slot className={styles.slot}>
+      <div className={styles.placeholder}>YouTube is in the lower right</div>
+      <div className={styles.player} data-minimized={minimized}>
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-expanded={!minimized}
+          aria-controls={playerId}
+          aria-label={minimized ? "Restore YouTube player" : "Minimize YouTube player"}
+          onClick={() => setMinimized(value => !value)}
+        >
+          YouTube
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d={minimized ? "M4 10h12M10 4v12" : "M4 10h12"} />
+          </svg>
+        </button>
+        <iframe
+          id={playerId}
+          src={`https://www.youtube.com/embed/${videoId}?playsinline=1`}
+          title={`${title} on YouTube`}
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          className="block aspect-video min-h-[200px] w-full"
+        />
+      </div>
+    </div>
   );
 }
 

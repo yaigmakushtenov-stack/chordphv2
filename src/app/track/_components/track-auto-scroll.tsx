@@ -46,6 +46,34 @@ export function TrackAutoScroll({ chartRef, playbackAreaRef, fontSize, minFontSi
   const controlsRef = useRef<HTMLDivElement>(null);
   useChartPinchZoom(chartRef, fontSize, minFontSize, maxFontSize, 1, onFontSizeChange);
 
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    const area = playbackAreaRef.current;
+    const justPaused = wasRunning.current && !isRunning;
+    wasRunning.current = isRunning;
+    if (!area) return;
+
+    if (isRunning) {
+      area.setAttribute("data-chart-scrolling", "");
+      return () => area.removeAttribute("data-chart-scrolling");
+    }
+
+    if (!justPaused) return;
+    const slot = area.querySelector<HTMLElement>("[data-youtube-slot]");
+    if (!slot) return;
+    slot.setAttribute("data-keep-floating", "");
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < 0.95) return;
+      slot.removeAttribute("data-keep-floating");
+      observer.disconnect();
+    }, { threshold: 0.95 });
+    observer.observe(slot);
+    return () => {
+      observer.disconnect();
+      slot.removeAttribute("data-keep-floating");
+    };
+  }, [isRunning, playbackAreaRef]);
+
   useEffect(() => {
     if (!isRunning) return;
 
