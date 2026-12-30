@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ShareLinkButton } from "@/components/shared/share-link-button";
+import { SetListDetailsDrawer, type SharingOptions, type SharingLinks } from "./setlist-details-drawer";
 import { SaveSetListOffline } from "@/components/shared/offline/save-setlist-offline";
 import { offlineMenuActionClass } from "@/components/shared/offline/save-chart-offline";
 import type { OfflineSetListRequest } from "@/types/offline";
 import type { SetListDetailData } from "@/types/setlist";
 
-export function SetListOptions({ request, setList }: { request: OfflineSetListRequest; setList?: SetListDetailData }) {
+export function SetListOptions({ request, setList, sharing }: { request: OfflineSetListRequest; setList?: SetListDetailData; sharing?: { options: SharingOptions; links: SharingLinks } }) {
+  const [managing, setManaging] = useState(false);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -44,10 +45,11 @@ export function SetListOptions({ request, setList }: { request: OfflineSetListRe
       {setList ? <>
         <Link href={`/setlists/${setList.id}/tracks`} onClick={close} className={offlineMenuActionClass}>Add tracks</Link>
         <Link href={`/setlists/${setList.id}?edit=1`} onClick={close} className={offlineMenuActionClass}>Edit setlist</Link>
-        <ShareLinkButton iconOnly={false} showIcon={false} path={`/setlists/${setList.id}`} title={`${setList.title} · ChordPH`} className={offlineMenuActionClass} />
+        {sharing && <button type="button" className={offlineMenuActionClass} onClick={() => { close(); setManaging(true); }}>Share with band</button>}
       </> : null}
       <SaveSetListOffline request={request} onSaved={close} />
     </div> : null}
   </div>
+  {managing && setList && sharing && <SetListDetailsDrawer item={{ id: setList.id, title: setList.title, links: sharing.links }} options={sharing.options} onClose={() => setManaging(false)} />}
   </>;
 }

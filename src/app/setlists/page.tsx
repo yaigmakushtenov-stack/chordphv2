@@ -1,3 +1,4 @@
+import { getSharingLinks, getSharingOptions } from "@/services/event-service";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -24,15 +25,20 @@ export default async function SetListsPage() {
     redirect("/login");
   }
 
-  const [personalSetLists, bandSetLists] = await Promise.all([
+  const [personalSetLists, options, bandSetLists] = await Promise.all([
     SetListService.listSetListsForUser(session.user.id),
+    getSharingOptions(session.user.id),
     SetListService.listBandSetListsForUser(session.user.id),
   ]);
-  const setLists = personalSetLists.map(toSetListSummaryData);
+  const links = await getSharingLinks(session.user.id, personalSetLists.map(item => item.id));
+  const setLists = personalSetLists.map(item => ({
+    ...toSetListSummaryData(item),
+    links: links.filter(link => link.setListId === item.id),
+  }));
 
   return (
     <AppShell mobileDocumentScroll>
-      <SetListLibrary items={setLists}>
+      <SetListLibrary options={options} items={setLists}>
         <BandSetListLibrary items={bandSetLists} />
       </SetListLibrary>
     </AppShell>

@@ -3,6 +3,10 @@
 import "server-only";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { fromEventWallTime } from "@/lib/music/event-wall-time";
+import { EventServiceError, shareSetList, stopSetListSharing } from "@/services/event-service";
+import { dispatchAfterMutation } from "@/services/notification-service";
 import { headers } from "next/headers";
 
 import { actionFailure, actionSuccess, type ActionResult } from "@/lib/actions";
@@ -80,6 +84,71 @@ export async function resetTrackCopy(
   } catch (error: unknown) {
     return handleSetListServiceError(error);
   }
+}
+
+type ShareInput = {
+  source: SetListDetailsInput | { setListId: string };
+  groupId: string;
+  target: { eventId: string } | { title: string; wallTime: string; timezone: string; place: string };
+};
+
+export async function shareWithBand(input: ShareInput): Promise<ActionResult<SetListIdData>> {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return actionFailure("UNAUTHENTICATED", "Sign in to share a setlist.");
+  if (!isRecord(input) || !isRecord(input.source) || !isRecord(input.target) || !isId(input.groupId)) {
+    return actionFailure("VALIDATION_ERROR", "Choose a band and event.");
+  }
+
+  const { source, target } = input;
+  if ("setListId" in source ? !isId(source.setListId) : !isSetListDetailsInput(source)) {
+    return actionFailure("VALIDATION_ERROR", "Check the setlist details.");
+  }
+  let destination: Parameters<typeof shareSetList>[3];
+  if ("eventId" in target) {
+    if (!isId(target.eventId)) return actionFailure("VALIDATION_ERROR", "Select an event.");
+    destination = { eventId: target.eventId };
+  } else {
+    if (typeof target.title !== "string" || typeof target.place !== "string" ||
+        typeof target.wallTime !== "string" || typeof target.timezone !== "string" || target.timezone.length > 100) {
+      return actionFailure("VALIDATION_ERROR", "Check the event details.");
+    }
+    const startDate = fromEventWallTime(target.wallTime, target.timezone);
+    if (!startDate) return actionFailure("VALIDATION_ERROR", "Choose a valid local date and time.");
+    destination = { title: target.title, place: target.place, startDate, timezone: target.timezone };
+  }
+  try {
+    const result = await shareSetList(userId, source, input.groupId, destination);
+    if (!("eventId" in destination)) after(dispatchAfterMutation);
+    refreshSharing(result.setListId);
+    return actionSuccess({ setListId: result.setListId });
+  } catch (error: unknown) {
+    if (error instanceof EventServiceError) {
+      return actionFailure(error.code === "INVALID_INPUT" ? "VALIDATION_ERROR" : error.code, error.message);
+    }
+    return handleSetListServiceError(error);
+  }
+}
+
+export async function stopSharing(setListId: string, assignmentId: string): Promise<ActionResult<null>> {
+  const userId = await getAuthenticatedUserId();
+  if (!userId) return actionFailure("UNAUTHENTICATED", "Sign in to manage sharing.");
+  if (!isId(setListId) || !isId(assignmentId)) return actionFailure("VALIDATION_ERROR", "Invalid assignment.");
+  try {
+    await stopSetListSharing(userId, setListId, assignmentId);
+    refreshSharing(setListId);
+    return actionSuccess(null);
+  } catch (error: unknown) {
+    if (error instanceof EventServiceError) return actionFailure("NOT_FOUND", error.message);
+    throw error;
+  }
+}
+
+function refreshSharing(setListId: string): void {
+  revalidateSetList(setListId);
+  revalidatePath("/");
+  revalidatePath("/events", "layout");
+  revalidatePath("/bands", "layout");
+  revalidatePath("/setlists/bands/[assignmentId]", "layout");
 }
 
 export async function createNew(

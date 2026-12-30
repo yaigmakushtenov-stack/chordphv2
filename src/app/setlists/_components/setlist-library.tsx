@@ -4,15 +4,16 @@ import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Dashboard } from "@/components/shared/dashboard";
-import { SetListDetailsDrawer } from "@/app/setlists/_components/setlist-details-drawer";
+import { SetListDetailsDrawer, SharingStatus, type SharingOptions, type SharingLinks } from "@/app/setlists/_components/setlist-details-drawer";
 import type { SetListSummaryData } from "@/types/setlist";
 
 type SetListLibraryProps = {
   children?: ReactNode;
-  items: SetListSummaryData[];
+  items: (SetListSummaryData & { links: SharingLinks })[];
+  options: SharingOptions;
 };
 
-export function SetListLibrary({ children, items }: SetListLibraryProps) {
+export function SetListLibrary({ children, items, options }: SetListLibraryProps) {
   const listId = useId();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -155,7 +156,7 @@ export function SetListLibrary({ children, items }: SetListLibraryProps) {
               </button>
             ) : null}
           </div>
-          <SetListDetailsDrawer mode="create" hideTrigger open={isCreating} onOpenChange={handleCreateOpenChange} />
+          {isCreating && <SetListDetailsDrawer options={options} onClose={() => handleCreateOpenChange(false)} />}
 
           {items.length ? (
             <section aria-label="Your setlists">
@@ -165,6 +166,7 @@ export function SetListLibrary({ children, items }: SetListLibraryProps) {
                     key={item.id}
                     className="flex min-w-0 items-center gap-2 px-2 py-2 sm:px-3"
                   >
+                    <div className="min-w-0 flex-1">
                     <Link
                       href={`/setlists/${item.id}`}
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-2 transition hover:bg-[#fafafa] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ed1746] sm:px-2 dark:hover:bg-[#1f1f22]"
@@ -179,6 +181,8 @@ export function SetListLibrary({ children, items }: SetListLibraryProps) {
                         {item.trackCount === 1 ? "track" : "tracks"}
                       </span>
                     </Link>
+                    <SharingStatus item={item} options={options} />
+                    </div>
                     <Link href={`/setlists/${item.id}?edit=1`} aria-label={`Edit setlist ${item.title}`} className="shrink-0 rounded-full border border-zinc-300 px-3 py-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-zinc-700">Edit</Link>
                   </div>
                 ))}

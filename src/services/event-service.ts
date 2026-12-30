@@ -10,6 +10,7 @@ import {
   PublicityStatus,
   VisibilityStatus,
 } from "@/generated/prisma/client";
+import { createSetList } from "@/services/setlist-service";
 import prisma from "@/lib/prisma";
 import { trackMediaSelect } from "@/services/track-media-service";
 import { queueNotifications } from "@/services/notification-service";
@@ -550,6 +551,13 @@ export function canViewStageTrack(
 export async function createEvent(
   input: CreateEventInput,
 ): Promise<EventSummaryRecord> {
+  return prisma.$transaction((transaction) => createEventInTransaction(transaction, input));
+}
+
+async function createEventInTransaction(
+  transaction: Prisma.TransactionClient,
+  input: CreateEventInput,
+): Promise<EventSummaryRecord> {
   const startDate = requireDate(input.startDate, "startDate");
   const endDate = optionalDate(input.endDate, "endDate");
   const ownerId = requireId(input.ownerId, "ownerId");
@@ -563,86 +571,84 @@ export async function createEvent(
     );
   }
 
-  return prisma.$transaction(async (transaction) => {
-    let ownerGroupName: string | null = null;
-    if (groupId) {
-      const membership = await transaction.groupMembership.findUnique({
-        where: {
-          groupId_userId: {
-            groupId,
-            userId: ownerId,
-          },
-        },
-        select: { status: true, role: true, group: { select: { name: true } } },
-      });
-
-      if (membership?.status !== GroupMembershipStatus.ACCEPTED) {
-        throw new EventServiceError(
-          "FORBIDDEN",
-          "You do not have access to this band.",
-        );
-      }
-      if (membership.role === GroupRole.OWNER) {
-        ownerGroupName = membership.group.name;
-      }
-    }
-
-    const event = await transaction.event.create({
-      data: {
-        ownerId,
-        title: requireText(input.title, "title", MAX_EVENT_TITLE_LENGTH),
-        description: optionalText(
-          input.description,
-          "description",
-          MAX_EVENT_DESCRIPTION_LENGTH,
-        ),
-        startDate,
-        endDate,
-        place: requireText(input.place, "place", MAX_LOCATION_TEXT_LENGTH),
-        timezone: optionalText(
-          input.timezone,
-          "timezone",
-          MAX_TIMEZONE_LENGTH,
-        ),
-        locationAddress: optionalText(
-          input.locationAddress,
-          "locationAddress",
-          MAX_LOCATION_TEXT_LENGTH,
-        ),
-        latitude: optionalCoordinate(input.latitude, "latitude", -90, 90),
-        longitude: optionalCoordinate(input.longitude, "longitude", -180, 180),
-        eventGroups: groupId
-          ? {
-              create: {
-                groupId,
-                orderNumber: 1,
-              },
-            }
-          : undefined,
-      },
-      select: eventSummarySelect,
-    });
-    if (groupId && ownerGroupName !== null) {
-      const members = await transaction.groupMembership.findMany({
-        where: {
+  let ownerGroupName: string | null = null;
+  if (groupId) {
+    const membership = await transaction.groupMembership.findUnique({
+      where: {
+        groupId_userId: {
           groupId,
-          status: GroupMembershipStatus.ACCEPTED,
-          userId: { not: ownerId },
+          userId: ownerId,
         },
-        select: { userId: true },
-      });
-      await queueNotifications(transaction, {
-        userIds: members.map((member) => member.userId),
-        groupId,
-        eventId: event.id,
-        type: NotificationType.BAND_EVENT_CREATED,
-        title: "New band event",
-        body: `${ownerGroupName}: ${event.title}`,
-        href: `/events/${event.id}`,
-      });
+      },
+      select: { status: true, role: true, group: { select: { name: true } } },
+    });
+
+    if (membership?.status !== GroupMembershipStatus.ACCEPTED) {
+      throw new EventServiceError(
+        "FORBIDDEN",
+        "You do not have access to this band.",
+      );
     }
-    return event;
+    if (membership.role === GroupRole.OWNER) {
+      ownerGroupName = membership.group.name;
+    }
+  }
+
+  const event = await transaction.event.create({
+    data: {
+      ownerId,
+      title: requireText(input.title, "title", MAX_EVENT_TITLE_LENGTH),
+      description: optionalText(
+        input.description,
+        "description",
+        MAX_EVENT_DESCRIPTION_LENGTH,
+      ),
+      startDate,
+      endDate,
+      place: requireText(input.place, "place", MAX_LOCATION_TEXT_LENGTH),
+      timezone: optionalText(
+        input.timezone,
+        "timezone",
+        MAX_TIMEZONE_LENGTH,
+      ),
+      locationAddress: optionalText(
+        input.locationAddress,
+        "locationAddress",
+        MAX_LOCATION_TEXT_LENGTH,
+      ),
+      latitude: optionalCoordinate(input.latitude, "latitude", -90, 90),
+      longitude: optionalCoordinate(input.longitude, "longitude", -180, 180),
+      eventGroups: groupId
+        ? {
+            create: {
+              groupId,
+              orderNumber: 1,
+            },
+          }
+        : undefined,
+    },
+    select: eventSummarySelect,
   });
+  if (groupId && ownerGroupName !== null) {
+    const members = await transaction.groupMembership.findMany({
+      where: {
+        groupId,
+        status: GroupMembershipStatus.ACCEPTED,
+        userId: { not: ownerId },
+      },
+      select: { userId: true },
+    });
+    await queueNotifications(transaction, {
+      userIds: members.map((member) => member.userId),
+      groupId,
+      eventId: event.id,
+      type: NotificationType.BAND_EVENT_CREATED,
+      title: "New band event",
+      body: `${ownerGroupName}: ${event.title}`,
+      href: `/events/${event.id}`,
+    });
+  }
+  return event;
 }
 
 export async function updateEventDetails(input: {
@@ -704,58 +710,69 @@ export async function addSetListToEvent(input: {
   const eventId = requireId(input.eventId, "eventId");
   const setListId = requireId(input.setListId, "setListId");
 
-  await runSerializableTransaction(async (transaction) => {
-    const [event, setList, existingSetList, setListCount, lastSetList] =
-      await Promise.all([
-        transaction.event.findFirst({
-          where: { id: eventId, ownerId },
-          select: { id: true },
-        }),
-        transaction.setList.findFirst({
-          where: { id: setListId, ownerId },
-          select: { id: true },
-        }),
-        transaction.eventSetList.findFirst({
-          where: { eventId, setListId },
-          select: { id: true },
-        }),
-        transaction.eventSetList.count({ where: { eventId } }),
-        transaction.eventSetList.findFirst({
-          where: { eventId },
-          orderBy: [{ orderNumber: "desc" }, { id: "desc" }],
-          select: { orderNumber: true },
-        }),
-      ]);
+  await runSerializableTransaction((transaction) =>
+    linkSetList(transaction, ownerId, eventId, setListId, false),
+  );
+}
 
-    if (!event) {
-      throw new EventServiceError("NOT_FOUND", "Event not found.");
-    }
+async function linkSetList(
+  transaction: Prisma.TransactionClient,
+  ownerId: string,
+  eventId: string,
+  setListId: string,
+  allowExisting: boolean,
+): Promise<void> {
+  const [event, setList, existingSetList, setListCount, lastSetList] =
+    await Promise.all([
+      transaction.event.findFirst({
+        where: { id: eventId, ownerId },
+        select: { id: true },
+      }),
+      transaction.setList.findFirst({
+        where: { id: setListId, ownerId },
+        select: { id: true },
+      }),
+      transaction.eventSetList.findFirst({
+        where: { eventId, setListId },
+        select: { id: true },
+      }),
+      transaction.eventSetList.count({ where: { eventId } }),
+      transaction.eventSetList.findFirst({
+        where: { eventId },
+        orderBy: [{ orderNumber: "desc" }, { id: "desc" }],
+        select: { orderNumber: true },
+      }),
+    ]);
 
-    if (!setList) {
-      throw new EventServiceError("NOT_FOUND", "Playlist not found.");
-    }
+  if (!event) {
+    throw new EventServiceError("NOT_FOUND", "Event not found.");
+  }
 
-    if (existingSetList) {
-      throw new EventServiceError(
-        "CONFLICT",
-        "This playlist is already on the event.",
-      );
-    }
+  if (!setList) {
+    throw new EventServiceError("NOT_FOUND", "Playlist not found.");
+  }
 
-    if (setListCount >= MAX_EVENT_SETLISTS) {
-      throw new EventServiceError(
-        "INVALID_INPUT",
-        `An event can contain up to ${MAX_EVENT_SETLISTS} playlists.`,
-      );
-    }
+  if (existingSetList) {
+    if (allowExisting) return;
+    throw new EventServiceError(
+      "CONFLICT",
+      "This playlist is already on the event.",
+    );
+  }
 
-    await transaction.eventSetList.create({
-      data: {
-        eventId,
-        setListId,
-        orderNumber: (lastSetList?.orderNumber ?? 0) + 1,
-      },
-    });
+  if (setListCount >= MAX_EVENT_SETLISTS) {
+    throw new EventServiceError(
+      "INVALID_INPUT",
+      `An event can contain up to ${MAX_EVENT_SETLISTS} playlists.`,
+    );
+  }
+
+  await transaction.eventSetList.create({
+    data: {
+      eventId,
+      setListId,
+      orderNumber: (lastSetList?.orderNumber ?? 0) + 1,
+    },
   });
 }
 
@@ -882,61 +899,138 @@ export async function assignGroupToEventSetList(input: {
       return;
     }
 
-    const membership = await transaction.groupMembership.findUnique({
-      where: {
-        groupId_userId: {
-          groupId,
-          userId: ownerId,
-        },
+    await assignBand(transaction, ownerId, eventId, eventSetList.setListId, groupId);
+  });
+}
+
+async function assignBand(
+  transaction: Prisma.TransactionClient,
+  ownerId: string,
+  eventId: string,
+  setListId: string,
+  groupId: string,
+): Promise<void> {
+  const membership = await transaction.groupMembership.findUnique({
+    where: {
+      groupId_userId: {
+        groupId,
+        userId: ownerId,
       },
-      select: { groupId: true, status: true },
+    },
+    select: { status: true },
+  });
+
+  if (membership?.status !== GroupMembershipStatus.ACCEPTED) {
+    throw new EventServiceError(
+      "FORBIDDEN",
+      "You do not have access to this band.",
+    );
+  }
+
+  const existingEventGroup = await transaction.eventGroups.findUnique({
+    where: {
+      eventId_groupId: {
+        eventId,
+        groupId,
+      },
+    },
+    select: { id: true },
+  });
+
+  if (!existingEventGroup) {
+    const lastGroup = await transaction.eventGroups.findFirst({
+      where: { eventId },
+      orderBy: [{ orderNumber: "desc" }, { id: "desc" }],
+      select: { orderNumber: true },
     });
 
-    if (!membership || membership.status !== GroupMembershipStatus.ACCEPTED) {
-      throw new EventServiceError(
-        "FORBIDDEN",
-        "You do not have access to this band.",
-      );
-    }
-
-    const existingEventGroup = await transaction.eventGroups.findUnique({
-      where: {
-        eventId_groupId: {
-          eventId,
-          groupId,
-        },
-      },
-      select: { id: true },
-    });
-
-    if (!existingEventGroup) {
-      const lastGroup = await transaction.eventGroups.findFirst({
-        where: { eventId },
-        orderBy: [{ orderNumber: "desc" }, { id: "desc" }],
-        select: { orderNumber: true },
-      });
-
-      await transaction.eventGroups.create({
-        data: {
-          eventId,
-          groupId,
-          orderNumber: (lastGroup?.orderNumber ?? 0) + 1,
-        },
-      });
-    }
-
-    await transaction.eventGroupSetList.create({
+    await transaction.eventGroups.create({
       data: {
         eventId,
         groupId,
-        setListId: eventSetList.setListId,
+        orderNumber: (lastGroup?.orderNumber ?? 0) + 1,
       },
     });
+  }
 
-    await transaction.event.update({
-      where: { id: eventId },
-      data: { updatedAt: new Date() },
+  await transaction.eventGroupSetList.create({
+    data: {
+      eventId,
+      groupId,
+      setListId,
+    },
+  });
+
+  await transaction.event.update({
+    where: { id: eventId },
+    data: { updatedAt: new Date() },
+  });
+}
+
+export async function getSharingOptions(userId: string) {
+  const ownerId = requireId(userId, "ownerId");
+  const [memberships, events] = await Promise.all([
+    prisma.groupMembership.findMany({
+      where: { userId: ownerId, status: GroupMembershipStatus.ACCEPTED },
+      select: { group: { select: { id: true, name: true } } },
+      orderBy: { group: { name: "asc" } },
+    }),
+    prisma.event.findMany({
+      where: { ownerId, startDate: { gte: new Date(Date.now() - 86_400_000) } },
+      orderBy: { startDate: "asc" },
+      take: 100,
+      select: { id: true, title: true, startDate: true, place: true, timezone: true },
+    }),
+  ]);
+  return { userId: ownerId, bands: memberships.map(({ group }) => group), events };
+}
+
+export async function getSharingLinks(userId: string, setListIds: string[]) {
+  const ownerId = requireId(userId, "ownerId");
+  if (!setListIds.length) return [];
+  return prisma.eventSetList.findMany({
+    where: { setListId: { in: setListIds }, event: { ownerId }, setList: { ownerId } },
+    select: {
+      id: true,
+      setListId: true,
+      event: { select: { id: true, title: true, startDate: true, place: true, timezone: true } },
+      eventGroupSetLists: { select: { id: true, group: { select: { id: true, name: true } } } },
+    },
+    orderBy: { event: { startDate: "desc" } },
+  });
+}
+
+export async function stopSetListSharing(ownerId: string, setListId: string, assignmentId: string): Promise<void> {
+  const result = await prisma.eventGroupSetList.deleteMany({
+    where: { id: assignmentId, setListId, event: { ownerId }, setList: { ownerId } },
+  });
+  if (!result.count) throw new EventServiceError("NOT_FOUND", "This assignment no longer exists.");
+}
+
+export async function shareSetList(
+  ownerId: string,
+  source: { setListId: string } | { title: string; description: string },
+  groupId: string,
+  target: { eventId: string } | { title: string; startDate: Date; place: string; timezone: string },
+): Promise<{ setListId: string; eventId: string }> {
+  return runSerializableTransaction(async (transaction) => {
+    const setListId = "setListId" in source
+      ? requireId(source.setListId, "setListId")
+      : (await createSetList({ ...source, ownerId }, transaction)).id;
+    const eventId = "eventId" in target
+      ? requireId(target.eventId, "eventId")
+      : (await createEventInTransaction(transaction, { ...target, ownerId, groupId })).id;
+
+    await linkSetList(transaction, ownerId, eventId, setListId, true);
+    const existing = await transaction.eventGroupSetList.findFirst({
+      where: { eventId, setListId },
+      select: { groupId: true },
     });
+    if (existing && existing.groupId !== groupId) {
+      throw new EventServiceError("CONFLICT", "This event already has a band for this setlist. Manage its sharing first.");
+    }
+    if (!existing) await assignBand(transaction, ownerId, eventId, setListId, groupId);
+    return { setListId, eventId };
   });
 }
 

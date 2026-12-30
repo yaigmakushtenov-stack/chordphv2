@@ -1,341 +1,213 @@
 "use client";
 
-import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
-import { FormEvent, useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { type FormEvent, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-
 import * as SetListActions from "@/actions/setlist-actions";
+import { ShareLinkButton } from "@/components/shared/share-link-button";
+import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
 import { showToast } from "@/components/shared/toast";
-import { SetListEditor } from "./setlist-editor";
-import type { SetListDetailData } from "@/types/setlist";
+import { isEventTimeZone } from "@/lib/music/event-wall-time";
+import type { getSharingLinks, getSharingOptions } from "@/services/event-service";
 
-type SetListDetailsDrawerProps = {
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  hideTrigger?: boolean;
-} & (
-  | { mode: "create" }
-  | {
-      mode: "edit";
-      setList: {
-        id: string;
-        title: string;
-        description: string | null;
-        tracks?: SetListDetailData["tracks"];
-        updatedAt?: string;
-      };
-    });
+export type SharingOptions = Awaited<ReturnType<typeof getSharingOptions>>;
+export type SharingLinks = Awaited<ReturnType<typeof getSharingLinks>>;
+type Existing = { id: string; title: string; links: SharingLinks };
 
-export function SetListDetailsDrawer(props: SetListDetailsDrawerProps) {
-  const router = useRouter();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const titleInputRef = useRef<HTMLInputElement>(null);
-  const initialTitle = props.mode === "edit" ? props.setList.title : "";
-  const initialDescription =
-    props.mode === "edit" ? (props.setList.description ?? "") : "";
-  const [localOpen, setLocalOpen] = useState(false);
-  const isOpen = props.open ?? localOpen;
-  const onOpenChange = props.onOpenChange;
-  const setIsOpen = useCallback((open: boolean): void => {
-    setLocalOpen(open);
-    onOpenChange?.(open);
-  }, [onOpenChange]);
-  const [title, setTitle] = useState(initialTitle);
-  const description = initialDescription;
-  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-  const [isPending, startTransition] = useTransition();
+const field = "mt-1 block h-11 w-full min-w-0 max-w-full rounded-xl border border-zinc-300 bg-white px-3 text-base font-normal text-zinc-950 focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-zinc-700 dark:bg-zinc-900 dark:text-white";
+const pill = "rounded-full border border-zinc-300 px-3 py-2 text-xs font-bold hover:border-[#ed1746] focus-visible:outline-2 focus-visible:outline-[#ed1746] dark:border-zinc-700 dark:hover:border-[#ed1746]";
 
-  const closeDrawer = useCallback((): void => {
-    if (isPending) {
-      return;
-    }
-
-    setIsOpen(false);
-    setTitle(initialTitle);
-    setIsConfirmingDelete(false);
-    window.requestAnimationFrame(() => triggerRef.current?.focus());
-  }, [initialTitle, isPending, setIsOpen]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    titleInputRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
-        closeDrawer();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [closeDrawer, isOpen]);
-
-  function openDrawer(): void {
-    setTitle(initialTitle);
-    setIsConfirmingDelete(false);
-    setIsOpen(true);
-  }
-
-  function handleDelete(): void {
-    if (props.mode !== "edit") {
-      return;
-    }
-
-    startTransition(async () => {
-      const result = await SetListActions.deleteSetList(props.setList.id);
-
-      if (!result.ok) {
-        showToast({
-          title: "Setlist not deleted",
-          description: result.error.message,
-          tone: "error",
-        });
-        return;
-      }
-
-      setIsOpen(false);
-      showToast({ title: "Setlist deleted", tone: "success" });
-      router.push("/setlists");
-    });
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-
-    startTransition(async () => {
-      if (props.mode === "create") {
-        const result = await SetListActions.createNew({ title, description });
-
-        if (!result.ok) {
-          showToast({
-            title: "Setlist not created",
-            description: result.error.message,
-            tone: "error",
-          });
-          return;
-        }
-
-        showToast({ title: "Setlist created", tone: "success" });
-        router.push(`/setlists/${result.data.setListId}`);
-        return;
-      }
-
-      const result = await SetListActions.saveDetails({
-        setListId: props.setList.id,
-        title,
-        description,
-      });
-
-      if (!result.ok) {
-        showToast({
-          title: "Setlist details not saved",
-          description: result.error.message,
-          tone: "error",
-        });
-        return;
-      }
-
-      setIsOpen(false);
-      showToast({ title: "Setlist details saved", tone: "success" });
-      router.refresh();
-    });
-  }
-
-  const isEditMode = props.mode === "edit";
-
-  return (
-    <>
-      {!props.hideTrigger ? <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-label={isEditMode ? "Edit setlist" : "Create setlist"}
-        title={isEditMode ? "Edit setlist" : undefined}
-        onClick={openDrawer}
-        className={
-          isEditMode
-            ? "inline-flex size-9 items-center justify-center rounded-full border border-[#d9d9d9] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f]"
-            : "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#ed1746] px-4 text-[11px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746]"
-        }
-      >
-        {isEditMode ? (
-          <PencilIcon />
-        ) : (
-          <>
-            <span aria-hidden="true" className="text-base font-medium leading-none">
-              +
-            </span>
-            New
-          </>
-        )}
-      </button> : null}
-
-      <div
-        className={`fixed inset-0 z-60 transition ${
-          isOpen ? "pointer-events-auto" : "pointer-events-none"
-        }`}
-        aria-hidden={!isOpen}
-      >
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={`Close ${isEditMode ? "edit" : "create"} setlist drawer`}
-          onClick={closeDrawer}
-          className={`absolute inset-0 bg-black/60 transition-opacity duration-200 ${
-            isOpen ? "opacity-100" : "opacity-0"
-          }`}
-        />
-        <aside
-          data-setlist-edit-scroll
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="setlist-details-drawer-title"
-          inert={!isOpen}
-          className={`absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-3xl border-t border-[#dedede] bg-white text-[#111] shadow-2xl transition-transform duration-200 ease-out sm:inset-y-0 sm:left-auto sm:w-[min(92vw,440px)] sm:max-h-none sm:rounded-none sm:rounded-l-3xl sm:border-l sm:border-t-0 dark:border-[#343438] dark:bg-[#171719] dark:text-[#f5f5f5] ${
-            isOpen
-              ? "translate-y-0 sm:translate-x-0"
-              : "translate-y-full sm:translate-x-full sm:translate-y-0"
-          }`}
-        >
-          <div className="flex items-start justify-between gap-4 border-b border-[#ececec] px-5 py-5 dark:border-[#303034] sm:px-6">
-            <div>
-              <p className="text-[10px] font-bold tracking-[0.2em] text-[#ed1746]">
-                {isEditMode ? "SETLIST DETAILS" : "NEW SETLIST"}
-              </p>
-              <h2 id="setlist-details-drawer-title" className="mt-1 text-[22px] font-black">
-                {isEditMode ? "Edit setlist" : "Create a setlist"}
-              </h2>
-            </div>
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={closeDrawer}
-              aria-label="Close drawer"
-              className={plainXControlClass}
-            >
-              <PlainXIcon />
-            </button>
-          </div>
-
-          <form id="setlist-details-form" onSubmit={handleSubmit} className="grid gap-5 p-5 sm:p-6">
-            <label className="grid gap-1.5 text-[12px] font-bold">
-              Setlist name
-              <input
-                ref={titleInputRef}
-                required
-                maxLength={120}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Friday night set"
-                className="h-12 rounded-xl border border-[#d9d9d9] bg-white px-3 text-[14px] font-medium outline-none transition focus:border-[#ed1746] focus:ring-3 focus:ring-[#ed1746]/10 dark:border-[#3a3a3f] dark:bg-[#202023] dark:focus:border-[#ed1746]"
-              />
-            </label>
-          </form>
-          {props.mode === "edit" && props.setList.tracks ? (
-            <div className="border-t border-[#ececec] p-5 dark:border-[#303034] sm:p-6">
-              <h3 className="mb-3 text-[12px] font-bold">Songs</h3>
-              <SetListEditor key={`${props.setList.updatedAt}:${props.setList.tracks.map((track) => track.id).join(",")}`} setList={{ ...props.setList, tracks: props.setList.tracks, updatedAt: props.setList.updatedAt ?? "" }} isEditing />
-            </div>
-          ) : null}
-          <div className="border-t border-[#ececec] p-5 dark:border-[#303034] sm:p-6">
-              {isEditMode && isConfirmingDelete ? (
-                <div
-                  role="alert"
-                  className="rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/35"
-                >
-                  <h3 className="text-[14px] font-black text-red-700 dark:text-red-300">
-                    Delete this setlist?
-                  </h3>
-                  <p className="mt-1 text-[12px] leading-5 text-red-700/85 dark:text-red-300/85">
-                    This cannot be undone. The setlist and its playing order will be
-                    deleted, but the original tracks will remain available.
-                  </p>
-                  <div className="mt-4 flex justify-end gap-2">
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => setIsConfirmingDelete(false)}
-                      className="inline-flex h-10 items-center rounded-full border border-red-200 px-4 text-[11px] font-bold text-red-700 transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/60"
-                    >
-                      Keep setlist
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={handleDelete}
-                      className="inline-flex h-10 items-center rounded-full bg-red-600 px-4 text-[11px] font-bold text-white transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-wait disabled:opacity-55"
-                    >
-                      {isPending ? "Deleting…" : "Delete permanently"}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-4">
-                {isEditMode ? <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => setIsConfirmingDelete(true)}
-                  className="inline-flex h-11 items-center justify-center rounded-full border border-red-200 px-2 text-[11px] font-bold text-red-600 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/35"
-                >
-                  Delete setlist
-                </button> : null}
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={closeDrawer}
-                className="inline-flex h-11 items-center justify-center rounded-full border border-[#d9d9d9] px-2 text-[11px] font-bold transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-50 dark:border-[#3a3a3f]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                form="setlist-details-form"
-                disabled={isPending || !title.trim()}
-                className="inline-flex h-11 items-center justify-center rounded-full bg-[#ed1746] px-2 text-[11px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:cursor-not-allowed disabled:opacity-55"
-              >
-                {isPending
-                  ? isEditMode
-                    ? "Saving…"
-                    : "Creating…"
-                  : isEditMode
-                    ? "Save changes"
-                    : "Create setlist"}
-              </button>
-            </div>
-                </div>
-              )}
-            </div>
-        </aside>
-      </div>
-    </>
-  );
+function eventTime(event: SharingOptions["events"][number]): string {
+  const zone = event.timezone && isEventTimeZone(event.timezone) ? event.timezone : "UTC";
+  return event.startDate.toLocaleString("en-PH", {
+    timeZone: zone, month: "short", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
 }
 
-function PencilIcon() {
+export function SharingStatus({ item, options }: { item: Existing; options: SharingOptions }) {
+  const [open, setOpen] = useState(false);
+  const names = [...new Set(item.links.flatMap(link => link.eventGroupSetLists.map(a => a.group.name)))];
+  const label = names.length ? "Shared with " + names.join(", ") : item.links.length ? "Event linked · No band" : "Only me";
+  const color = names.length ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+    : item.links.length ? "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+    : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200";
+  return <>
+    <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
+      aria-label={item.title + " · " + label + " · Manage sharing"}
+      className={"flex max-w-full items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-[#ed1746] " + color}>
+      <span className="truncate">{label}</span>
+      <span className="shrink-0 underline">{item.links.length ? "Manage" : "Share"}</span>
+    </button>
+    {open && <SetListDetailsDrawer item={item} options={options} onClose={() => setOpen(false)} />}
+  </>;
+}
+
+function readDefault(options: SharingOptions, key: string): string {
+  try {
+    const saved = localStorage.getItem(key);
+    return options.bands.find(band => band.id === saved)?.id ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function SetListDetailsDrawer({ item, options, onClose }: {
+  item?: Existing;
+  options: SharingOptions;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const storageKey = "chordph:preferred-band:" + options.userId;
+  const [preferred] = useState(() => readDefault(options, storageKey));
+  const [band, setBand] = useState(preferred);
+  const [remember, setRemember] = useState(Boolean(preferred));
+  const [eventId, setEventId] = useState("");
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  const [removing, setRemoving] = useState("");
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const links = item?.links ?? [];
+  const available = [
+    ...links.filter(link => !link.eventGroupSetLists.length).map(link => link.event),
+    ...options.events.filter(event => !links.some(link => link.event.id === event.id)),
+  ];
+  const selected = available.find(event => event.id === eventId);
+  const sharing = Boolean(band);
+  const submitLabel = item ? "Share with band" : sharing ? "Create & share" : "Create setlist";
+
+  useEffect(() => {
+    const element = dialog.current;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    element?.showModal();
+    return () => {
+      element?.close();
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
+  function remove(assignmentId: string): void {
+    if (!item || pending) return;
+    setError("");
+    startTransition(async () => {
+      const result = await SetListActions.stopSharing(item.id, assignmentId);
+      if (!result.ok) return setError(result.error.message);
+      showToast({ title: "Setlist assignment removed", tone: "success" });
+      onClose();
+    });
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (pending || (item && !band)) return;
+    const form = new FormData(event.currentTarget);
+    const value = (key: string) => String(form.get(key) ?? "").trim();
+    const details = { title: value("title"), description: value("description") };
+    if (!item && !details.title) return setError("Enter a setlist name.");
+    if (band && !selected && eventId !== "new") return setError("Choose an event.");
+    setError("");
+    startTransition(async () => {
+      const result = band
+        ? await SetListActions.shareWithBand({
+            source: item ? { setListId: item.id } : details,
+            groupId: band,
+            target: selected ? { eventId: selected.id } : {
+              title: value("eventTitle"), wallTime: value("start"), timezone: zone, place: value("place"),
+            },
+          })
+        : await SetListActions.createNew(details);
+      if (!result.ok) return setError(result.error.message);
+      try {
+        if (remember && band) localStorage.setItem(storageKey, band);
+        else if (band && !remember && preferred === band) localStorage.removeItem(storageKey);
+      } catch {
+        showToast({ title: "Couldn't save this device's band preference", tone: "error" });
+      }
+      showToast({ title: band ? "Setlist shared with band" : "Private setlist created", tone: "success" });
+      onClose();
+      if (!item) router.push("/setlists/" + result.data.setListId);
+    });
+  }
+
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      className="size-4"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m4 20 4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20Z" />
-      <path d="m14.5 6.5 3 3" />
-    </svg>
+    <dialog ref={dialog} aria-label={item ? "Manage sharing" : "New setlist"}
+      onCancel={event => { event.preventDefault(); if (!pending) onClose(); }}
+      className="fixed inset-0 m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-zinc-950 shadow-xl backdrop:bg-black/60 sm:ml-auto sm:h-dvh sm:max-h-dvh sm:w-[440px] sm:rounded-l-3xl sm:rounded-tr-none dark:bg-[#171719] dark:text-white">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-black">{item ? "Manage sharing" : "Create a setlist"}</h2>
+          {item && <p className="mt-1 break-words text-sm">{item.title}</p>}
+        </div>
+        <button type="button" aria-label="Close drawer" className={plainXControlClass} disabled={pending} onClick={onClose}>
+          <PlainXIcon />
+        </button>
+      </div>
+      <form onSubmit={submit}>
+        <fieldset disabled={pending} className="grid min-w-0 gap-4 text-sm font-semibold">
+          {links.map(link => (
+            <div key={link.id} className="grid min-w-0 gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-700">
+              <p className="break-words">{link.event.title}</p>
+              <p className="break-words text-xs font-normal">{eventTime(link.event)} · {link.event.place}</p>
+              {!link.eventGroupSetLists.length && <button className={pill} type="button" onClick={() => setEventId(link.event.id)}>No band · Use this event</button>}
+              {link.eventGroupSetLists.map(({ id, group }) => (
+                <div key={id} className="grid gap-2">
+                  <p className="break-words text-emerald-700 dark:text-emerald-300">Shared with {group.name}</p>
+                  {removing === id ? <>
+                    <p className="text-xs font-normal">Remove this assignment? The band keeps event access. Other assignments stay active.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button className={pill} type="button" onClick={() => setRemoving("")}>Cancel</button>
+                      <button className={pill} type="button" onClick={() => remove(id)}>Confirm removal</button>
+                    </div>
+                  </> : <div className="flex flex-wrap gap-2">
+                    <ShareLinkButton iconOnly={false} label="Share band link" path={"/setlists/bands/" + id} title={item?.title ?? link.event.title} />
+                    <button className={pill} type="button" onClick={() => setRemoving(id)}>Remove assignment</button>
+                  </div>}
+                </div>
+              ))}
+            </div>
+          ))}
+          {!item && <>
+            <label>Setlist name<input className={field} name="title" required maxLength={120} placeholder="Sunday worship" /></label>
+            <label>Description (optional)<input className={field} name="description" maxLength={1000} /></label>
+          </>}
+          <label>{item ? "Add band access" : "Share with"}
+            <select className={field} required={Boolean(item)} value={band} onChange={event => {
+              setBand(event.target.value);
+              setRemember(Boolean(preferred) && preferred === event.target.value);
+              setError("");
+            }}>
+              <option value="">{item ? "Choose a band" : "Only me"}</option>
+              {options.bands.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
+          </label>
+          {!options.bands.length && <p className="text-xs font-normal">Create or join a band in Bands to share setlists.</p>}
+          {band && <>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" className="size-4 accent-[#ed1746]" checked={remember} onChange={event => setRemember(event.target.checked)} />
+              Remember this band on this device
+            </label>
+            <label>Event
+              <select className={field} value={eventId} onChange={event => { setEventId(event.target.value); setError(""); }} required>
+                <option value="">Choose an event</option>
+                <option value="new">+ Create new event</option>
+                {available.map(event => <option key={event.id} value={event.id}>{event.title} · {eventTime(event)}</option>)}
+              </select>
+            </label>
+            {selected && <p className="break-words text-xs font-normal">{eventTime(selected)} · {selected.place}</p>}
+            {eventId === "new" && <>
+              <label>Event name<input className={field} name="eventTitle" required maxLength={120} placeholder="Sunday worship service" /></label>
+              <label>Date and time · {zone}<input className={field} name="start" type="datetime-local" required /></label>
+              <label>Location<input className={field} name="place" required maxLength={255} /></label>
+            </>}
+            <p className="text-xs font-normal leading-5 text-zinc-600 dark:text-zinc-300">Band members will see this event and setlist immediately, including future edits.</p>
+          </>}
+          {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+          <button disabled={Boolean(item && !band) || Boolean(removing)} type="submit" className="h-11 rounded-full bg-[#ed1746] text-sm font-bold text-white hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-50">
+            {pending ? "Saving…" : submitLabel}
+          </button>
+        </fieldset>
+      </form>
+    </dialog>
   );
 }

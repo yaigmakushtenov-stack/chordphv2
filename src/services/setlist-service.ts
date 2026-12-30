@@ -336,8 +336,8 @@ export async function createSetList(input: {
   ownerId: string;
   title: string;
   description: string;
-}): Promise<SetListSummaryRecord> {
-  return prisma.setList.create({
+}, client: Prisma.TransactionClient = prisma): Promise<SetListSummaryRecord> {
+  return client.setList.create({
     data: {
       ownerId: requireId(input.ownerId, "ownerId"),
       title: requireText(input.title, "title", MAX_SETLIST_TITLE_LENGTH),
