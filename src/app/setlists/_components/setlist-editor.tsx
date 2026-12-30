@@ -11,12 +11,13 @@ import type { SetListDetailData, SetListTrackData } from "@/types/setlist";
 
 type SetListEditorProps = {
   setList: SetListDetailData;
+  canEditArrangements: boolean;
   isEditing?: boolean;
   trackPath?: string;
   emptyAction?: ReactNode;
 };
 
-export function SetListEditor({ setList, isEditing = false, trackPath = `/setlists/${setList.id}/tracks`, emptyAction }: SetListEditorProps) {
+export function SetListEditor({ setList, canEditArrangements, isEditing = false, trackPath = `/setlists/${setList.id}/tracks`, emptyAction }: SetListEditorProps) {
   const router = useRouter();
   const [tracks, setTracks] = useState(setList.tracks);
   const [isPending, startTransition] = useTransition();
@@ -99,7 +100,7 @@ export function SetListEditor({ setList, isEditing = false, trackPath = `/setlis
                 }`}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                <div className="flex min-w-[60%] flex-1 items-center gap-3">
+                <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#f1f1f1] text-[12px] font-black dark:bg-[#28282c]">
                   {index + 1}
                 </span>
@@ -132,17 +133,21 @@ export function SetListEditor({ setList, isEditing = false, trackPath = `/setlis
                   </span>
                 )}
                 </div>
+                {canEditArrangements && item.trackId ? (
+                  <Link
+                    href={`/setlists/${setList.id}/tracks/${item.id}/edit${isEditing ? "?returnTo=edit" : ""}`}
+                    aria-label={`Edit arrangement for song ${index + 1}, ${item.title}, in this setlist`}
+                    title="Edit this setlist entry only"
+                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-zinc-300 px-3 text-xs font-semibold transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-zinc-700 dark:hover:border-rose-400 dark:hover:text-rose-400"
+                  >
+                    <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                      <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4" />
+                    </svg>
+                    <span className="hidden sm:inline">Edit arrangement</span>
+                    <span className="sm:hidden">Edit</span>
+                  </Link>
+                ) : null}
                 {isEditing ? <div className="flex flex-wrap items-center gap-1 pl-12 sm:pl-0">
-                    {item.trackId ? (
-                      <Link
-                        href={`/setlists/${setList.id}/tracks/${item.id}/edit?returnTo=edit`}
-                        aria-label={`Edit the ${item.title} arrangement`}
-                        title="Edit arrangement"
-                        className="inline-flex h-9 px-2 text-xs items-center justify-center rounded-full border border-[#d9d9d9] transition hover:border-[#ed1746] hover:text-[#ed1746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] dark:border-[#3a3a3f]"
-                      >
-                        Arrangement
-                      </Link>
-                    ) : null}
                     <button
                       type="button"
                       disabled={isPending}

@@ -121,7 +121,7 @@ export default async function SetListPage({
       >
         <div className="mb-3 min-w-0"><SharingStatus item={{ id: data.id, title: data.title, links }} options={options} /></div>
         {editing ? <div className="mb-5 grid gap-4"><p className="text-sm text-zinc-600 dark:text-zinc-300">Changes to this setlist also affect events and bands that use it. Song actions save immediately; Cancel only discards unsaved name and description changes.</p><EntityEditForm entity="setlist" id={data.id} title={data.title} description={data.description ?? ""} /><Link href={`/setlists/${data.id}/tracks?returnTo=edit`} className="w-fit rounded-full bg-[#ed1746] px-4 py-2.5 text-sm font-semibold text-white">+ Add songs</Link></div> : null}
-        <SetListEditor isEditing={editing} key={`${data.updatedAt}:${data.tracks.map((track) => track.id).join(",")}`} setList={data}
+        <SetListEditor canEditArrangements isEditing={editing} key={`${data.updatedAt}:${data.tracks.map((track) => track.id).join(",")}`} setList={data}
           emptyAction={editing ? null : <Link href={`/setlists/${data.id}/tracks`} className="inline-flex h-10 items-center justify-center rounded-full bg-[#ed1746] px-5 text-[12px] font-bold text-white transition hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746]">+ Add tracks</Link>}
         />
       </Dashboard>

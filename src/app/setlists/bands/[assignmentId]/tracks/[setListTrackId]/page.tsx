@@ -25,6 +25,9 @@ export default async function BandSetListTrackPage({ params }: {
   if (!item) notFound();
 
   const playlist = await SetListService.getBandSetListForUser(session.user.id, assignmentId);
+  if (playlist?.setList.ownerId === session.user.id) {
+    redirect(`/setlists/${playlist.setList.id}/tracks/${item.id}`);
+  }
   const currentIndex = playlist?.setList.tracks.findIndex((track) => track.id === setListTrackId) ?? -1;
   const previousTrack = currentIndex > 0 ? playlist?.setList.tracks[currentIndex - 1] : undefined;
   const nextTrack = currentIndex >= 0 ? playlist?.setList.tracks[currentIndex + 1] : undefined;

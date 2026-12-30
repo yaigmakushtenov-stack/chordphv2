@@ -27,6 +27,7 @@ export default async function BandSetListPage({ params }: {
   if (!assignment) notFound();
 
   const { setList } = assignment;
+  const isSetListOwner = setList.ownerId === session.user.id;
   const data: SetListDetailData = {
     id: setList.id,
     title: setList.title,
@@ -68,7 +69,11 @@ export default async function BandSetListPage({ params }: {
           </Link>
         ) : null}
       >
-        <SetListEditor setList={data} trackPath={`/setlists/bands/${assignmentId}/tracks`} />
+        <SetListEditor
+          setList={data}
+          canEditArrangements={isSetListOwner}
+          trackPath={isSetListOwner ? undefined : `/setlists/bands/${assignmentId}/tracks`}
+        />
       </Dashboard>
     </AppShell>
   );
