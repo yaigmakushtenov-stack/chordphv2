@@ -57,6 +57,7 @@ export function SetListDetailsDrawer({ item, options, onClose }: {
   onClose: () => void;
 }) {
   const router = useRouter();
+  const titleInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const storageKey = "chordph:preferred-band:" + options.userId;
   const [preferred] = useState(() => readDefault(options, storageKey));
@@ -78,11 +79,16 @@ export function SetListDetailsDrawer({ item, options, onClose }: {
 
   useEffect(() => {
     const element = dialog.current;
+    if (!element) {
+      titleInput.current?.focus({ preventScroll: true });
+      titleInput.current?.closest("details")?.scrollIntoView({ block: "nearest" });
+      return;
+    }
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    element?.showModal();
+    element.showModal();
     return () => {
-      element?.close();
+      element.close();
       document.body.style.overflow = overflow;
     };
   }, []);
@@ -130,47 +136,36 @@ export function SetListDetailsDrawer({ item, options, onClose }: {
     });
   }
 
-  return (
-    <dialog ref={dialog} aria-label={item ? "Manage sharing" : "New setlist"}
-      onCancel={event => { event.preventDefault(); if (!pending) onClose(); }}
-      className="fixed inset-0 m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-zinc-950 shadow-xl backdrop:bg-black/60 sm:ml-auto sm:h-dvh sm:max-h-dvh sm:w-[440px] sm:rounded-l-3xl sm:rounded-tr-none dark:bg-[#171719] dark:text-white">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-xl font-black">{item ? "Manage sharing" : "Create a setlist"}</h2>
-          {item && <p className="mt-1 break-words text-sm">{item.title}</p>}
-        </div>
-        <button type="button" aria-label="Close drawer" className={plainXControlClass} disabled={pending} onClick={onClose}>
-          <PlainXIcon />
-        </button>
-      </div>
-      <form onSubmit={submit}>
-        <fieldset disabled={pending} className="grid min-w-0 gap-4 text-sm font-semibold">
-          {links.map(link => (
-            <div key={link.id} className="grid min-w-0 gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-700">
-              <p className="break-words">{link.event.title}</p>
-              <p className="break-words text-xs font-normal">{eventTime(link.event)} · {link.event.place}</p>
-              {!link.eventGroupSetLists.length && <button className={pill} type="button" onClick={() => setEventId(link.event.id)}>No band · Use this event</button>}
-              {link.eventGroupSetLists.map(({ id, group }) => (
-                <div key={id} className="grid gap-2">
-                  <p className="break-words text-emerald-700 dark:text-emerald-300">Shared with {group.name}</p>
-                  {removing === id ? <>
-                    <p className="text-xs font-normal">Remove this assignment? The band keeps event access. Other assignments stay active.</p>
-                    <div className="flex flex-wrap gap-2">
-                      <button className={pill} type="button" onClick={() => setRemoving("")}>Cancel</button>
-                      <button className={pill} type="button" onClick={() => remove(id)}>Confirm removal</button>
-                    </div>
-                  </> : <div className="flex flex-wrap gap-2">
-                    <ShareLinkButton iconOnly={false} label="Share band link" path={"/setlists/bands/" + id} title={item?.title ?? link.event.title} />
-                    <button className={pill} type="button" onClick={() => setRemoving(id)}>Remove assignment</button>
-                  </div>}
-                </div>
-              ))}
-            </div>
-          ))}
-          {!item && <>
-            <label>Setlist name<input className={field} name="title" required maxLength={120} placeholder="Sunday worship" /></label>
-            <label>Description (optional)<input className={field} name="description" maxLength={1000} /></label>
-          </>}
+  const form = (
+    <form onSubmit={submit}>
+      <fieldset disabled={pending} className={"grid min-w-0 grid-cols-1 gap-y-4 text-sm font-semibold" + (item ? "" : " @min-[46rem]:grid-cols-2")}>
+        {links.map(link => (
+          <div key={link.id} className="grid min-w-0 gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-700">
+            <p className="break-words">{link.event.title}</p>
+            <p className="break-words text-xs font-normal">{eventTime(link.event)} · {link.event.place}</p>
+            {!link.eventGroupSetLists.length && <button className={pill} type="button" onClick={() => setEventId(link.event.id)}>No band · Use this event</button>}
+            {link.eventGroupSetLists.map(({ id, group }) => (
+              <div key={id} className="grid gap-2">
+                <p className="break-words text-emerald-700 dark:text-emerald-300">Shared with {group.name}</p>
+                {removing === id ? <>
+                  <p className="text-xs font-normal">Remove this assignment? The band keeps event access. Other assignments stay active.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button className={pill} type="button" onClick={() => setRemoving("")}>Cancel</button>
+                    <button className={pill} type="button" onClick={() => remove(id)}>Confirm removal</button>
+                  </div>
+                </> : <div className="flex flex-wrap gap-2">
+                  <ShareLinkButton iconOnly={false} label="Share band link" path={"/setlists/bands/" + id} title={item?.title ?? link.event.title} />
+                  <button className={pill} type="button" onClick={() => setRemoving(id)}>Remove assignment</button>
+                </div>}
+              </div>
+            ))}
+          </div>
+        ))}
+        {!item && <div className="grid min-w-0 grid-cols-1 content-start gap-4 @min-[46rem]:pr-6">
+          <label>Setlist name<input ref={titleInput} className={field} name="title" required maxLength={120} placeholder="Sunday worship" /></label>
+          <label>Description (optional)<input className={field} name="description" maxLength={1000} /></label>
+        </div>}
+        <div className={item ? "contents" : "grid min-w-0 grid-cols-1 content-start gap-4 @min-[46rem]:border-l @min-[46rem]:border-zinc-200 @min-[46rem]:pl-6 dark:@min-[46rem]:border-zinc-700"}>
           <label>{item ? "Add band access" : "Share with"}
             <select className={field} required={Boolean(item)} value={band} onChange={event => {
               setBand(event.target.value);
@@ -202,12 +197,46 @@ export function SetListDetailsDrawer({ item, options, onClose }: {
             </>}
             <p className="text-xs font-normal leading-5 text-zinc-600 dark:text-zinc-300">Band members will see this event and setlist immediately, including future edits.</p>
           </>}
-          {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
-          <button disabled={Boolean(item && !band) || Boolean(removing)} type="submit" className="h-11 rounded-full bg-[#ed1746] text-sm font-bold text-white hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-50">
+        </div>
+        {error && <p role="alert" className="col-span-full text-sm text-red-700 dark:text-red-300">{error}</p>}
+        <div className={item ? "contents" : "col-span-full flex flex-wrap justify-end gap-3"}>
+          {!item && <button className={pill + " h-11 min-w-24 text-sm"} type="button" onClick={onClose}>Cancel</button>}
+          <button disabled={Boolean(item && !band) || Boolean(removing)} type="submit" className="h-11 rounded-full bg-[#ed1746] px-6 text-sm font-bold text-white hover:bg-[#d90f3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ed1746] disabled:opacity-50">
             {pending ? "Saving…" : submitLabel}
           </button>
-        </fieldset>
-      </form>
+        </div>
+      </fieldset>
+    </form>
+  );
+
+  if (!item) {
+    return (
+      <details open className="@container group mb-5 border-b border-zinc-200 pb-5 dark:border-zinc-800">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-xl font-bold focus-visible:outline-2 focus-visible:outline-[#ed1746] [&::-webkit-details-marker]:hidden">
+          New setlist
+          <svg aria-hidden="true" className="size-5 group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="m4 7 6 6 6-6" />
+          </svg>
+        </summary>
+        <div className="mt-4">{form}</div>
+      </details>
+    );
+  }
+
+  return (
+    <dialog ref={dialog} aria-label="Manage sharing"
+      onCancel={event => { event.preventDefault(); if (!pending) onClose(); }}
+      className="fixed inset-0 m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-zinc-950 shadow-xl backdrop:bg-black/60 sm:ml-auto sm:h-dvh sm:max-h-dvh sm:w-[440px] sm:rounded-l-3xl sm:rounded-tr-none dark:bg-[#171719] dark:text-white">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-black">Manage sharing</h2>
+          <p className="mt-1 break-words text-sm">{item.title}</p>
+        </div>
+        <button type="button" aria-label="Close drawer" className={plainXControlClass} disabled={pending} onClick={onClose}>
+          <PlainXIcon />
+        </button>
+      </div>
+      {form}
     </dialog>
   );
 }

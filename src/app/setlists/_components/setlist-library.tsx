@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Dashboard } from "@/components/shared/dashboard";
 import { LibraryFilters, SortControl, newButton, focus } from "@/components/shared/library-controls";
 import type { BandSetListSummaryRecord } from "@/services/setlist-service";
@@ -63,7 +63,15 @@ function subscribe(listener: () => void) {
 export function SetListLibrary({ items, options, assignments }: Props) {
   const [filter, setFilter] = useState<Filter>("All");
   const [sort, setSort] = useState<Sort>("Recently updated");
-  const [drawer, setDrawer] = useState<"new" | OwnedSetList | null>(null);
+  const [drawer, setDrawer] = useState<OwnedSetList | null>(null);
+  const [creating, setCreating] = useState(false);
+  const newButtonRef = useRef<HTMLButtonElement>(null);
+
+  function closeCreation(): void {
+    setCreating(false);
+    requestAnimationFrame(() => newButtonRef.current?.focus());
+  }
+
   const key = "chordph:setlist-view:" + options.userId;
   const [fallback, setFallback] = useState<boolean | null>(null);
   const compact = useSyncExternalStore(subscribe, () => {
@@ -84,7 +92,7 @@ export function SetListLibrary({ items, options, assignments }: Props) {
 
   const rows = useMemo(() => collectRows(items, assignments, filter, sort), [items, assignments, filter, sort]);
   return <Dashboard title="Setlists" mobileDocumentScroll
-    titleAction={<button className={newButton} onClick={() => setDrawer("new")} aria-label="New setlist">+ New</button>}
+    titleAction={!creating && <button ref={newButtonRef} type="button" className={newButton} onClick={() => setCreating(true)} aria-label="New setlist">+ New</button>}
     toolbar={<LibraryFilters labels={filters} value={filter} onChange={setFilter}>
       <button type="button" className={focus + " flex min-h-9 items-center gap-1.5 px-2 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800"}
         onClick={switchView} aria-label={compact ? "Switch to band groups" : "Switch to compact list"}>
@@ -95,10 +103,11 @@ export function SetListLibrary({ items, options, assignments }: Props) {
       </button>
       <SortControl labels={sorts} value={sort} onChange={setSort} />
     </LibraryFilters>}>
-    {rows.length ? <BandSetListLibrary rows={rows} compact={compact} manage={setDrawer} /> :
+    {creating && <SetListDetailsDrawer options={options} onClose={closeCreation} />}
+    {rows.length ? <BandSetListLibrary rows={rows} compact={compact} manage={setDrawer} /> : !creating &&
       <p className="py-10 text-center text-sm text-zinc-600 dark:text-zinc-300">
         {filter === "Band Setlists" ? "No setlists assigned to your bands yet." : "Use + New to create your first setlist."}
       </p>}
-    {drawer && <SetListDetailsDrawer item={drawer === "new" ? undefined : drawer} options={options} onClose={() => setDrawer(null)} />}
+    {drawer && <SetListDetailsDrawer item={drawer} options={options} onClose={() => setDrawer(null)} />}
   </Dashboard>;
 }
