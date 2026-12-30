@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import Script from "next/script";
+import { useEffect, useId, useRef, useState } from "react";
 
 import * as TrackActions from "@/actions/track-actions";
 import { TrackAudioAttachment } from "@/app/track/_components/audio/track-audio-attachment";
@@ -187,37 +188,143 @@ function MediaExternalLink({
   );
 }
 
+type VideoControls = {
+  destroy(): void;
+  getCurrentTime(): number;
+  getPlayerState(): number;
+  pauseVideo(): void;
+};
+
+type YouTubeWindow = Window & {
+  YT?: { Player?: new (frame: HTMLIFrameElement, options: {
+    events: { onReady(event: { target: VideoControls }): void };
+  }) => VideoControls };
+  onYouTubeIframeAPIReady?: () => void;
+};
+
+const phoneQuery = "not all and (min-width: 720px) and (min-height: 500px)";
+
+function videoTime(player: VideoControls): string {
+  const seconds = Math.floor(player.getCurrentTime());
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 function YouTubePlayer({ videoId, title }: { videoId: string; title: string }) {
   const [minimized, setMinimized] = useState(false);
   const playerId = useId();
+  const slot = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const instance = useRef<VideoControls | null>(null);
+  const controls = useRef<VideoControls | null>(null);
+  const [floating, setFloating] = useState(false);
+  const [timestamp, setTimestamp] = useState("");
+  const [mobile, setMobile] = useState(() => window.matchMedia(phoneQuery).matches);
+  const [unload, setUnload] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia(phoneQuery);
+    function resize() {
+      setMobile(media.matches);
+      setUnload(false);
+      setMinimized(false);
+      setFloating(false);
+    }
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+
+  useEffect(() => {
+    if (!mobile || !slot.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      const past = entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) && entry.intersectionRatio < 0.5;
+      setFloating(past);
+      const player = controls.current;
+      const state = player?.getPlayerState();
+      const collapse = past && (state === -1 || state === 0 || state === 2 || state === 5);
+      if (collapse && player) setTimestamp(videoTime(player));
+      if (!past) setUnload(false);
+      setMinimized(collapse);
+    }, { threshold: 0.5 });
+    observer.observe(slot.current);
+    return () => observer.disconnect();
+  }, [mobile]);
+
+  useEffect(() => {
+    if (!mobile || !frame.current) return;
+    const api = window as YouTubeWindow;
+    const previous = api.onYouTubeIframeAPIReady;
+    const element = frame.current;
+    function connect() {
+      if (!api.YT?.Player || instance.current) return;
+      instance.current = new api.YT.Player(element, {
+        events: { onReady: ({ target }) => {
+          if (frame.current === element) controls.current = target;
+        } },
+      });
+    }
+    function ready() {
+      previous?.();
+      connect();
+    }
+    if (api.YT?.Player) connect();
+    else api.onYouTubeIframeAPIReady = ready;
+    return () => {
+      if (api.onYouTubeIframeAPIReady === ready) api.onYouTubeIframeAPIReady = previous;
+    };
+  }, [mobile, unload]);
+
+  useEffect(() => {
+    const element = frame.current;
+    return () => {
+      if (!element || element.isConnected) return;
+      instance.current?.destroy();
+      instance.current = null;
+      controls.current = null;
+    };
+  }, [unload]);
+
+  function togglePlayer() {
+    if (mobile && !minimized && controls.current) {
+      controls.current.pauseVideo();
+      setTimestamp(videoTime(controls.current));
+    }
+    setUnload(mobile && !minimized && !controls.current);
+    setMinimized(!minimized);
+  }
 
   return (
-    <div data-youtube-slot className={styles.slot}>
-      <div className={styles.placeholder}>YouTube is in the lower right</div>
+    <div ref={slot} data-youtube-slot data-mobile={mobile || undefined} data-mobile-floating={floating || undefined} className={styles.slot}>
+      {mobile && <Script src="https://www.youtube.com/iframe_api" />}
+      <div className={styles.placeholder}>{mobile ? "YouTube is above the toolbar" : "YouTube is in the lower right"}</div>
       <div className={styles.player} data-minimized={minimized}>
         <button
           type="button"
           className={styles.toggle}
           aria-expanded={!minimized}
           aria-controls={playerId}
-          aria-label={minimized ? "Restore YouTube player" : "Minimize YouTube player"}
-          onClick={() => setMinimized(value => !value)}
+          aria-label={minimized ? "Restore YouTube player" : mobile ? "Pause and minimize YouTube player" : "Minimize YouTube player"}
+          onClick={togglePlayer}
         >
-          YouTube
+          <span className="flex items-center gap-2">
+            {mobile && <span className="rounded bg-[#ff0000] px-1 text-white"><YouTubeIcon /></span>}
+            YouTube
+            {mobile && minimized && timestamp && <span className="tabular-nums">{timestamp}</span>}
+          </span>
           <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d={minimized ? "M4 10h12M10 4v12" : "M4 10h12"} />
+            <path d={mobile ? (minimized ? "M4 13l6-6 6 6" : "M4 7l6 6 6-6") : minimized ? "M4 10h12M10 4v12" : "M4 10h12"} />
           </svg>
         </button>
-        <iframe
+        {!unload && <iframe
+          ref={frame}
           id={playerId}
-          src={`https://www.youtube.com/embed/${videoId}?playsinline=1`}
+          src={`https://www.youtube.com/embed/${videoId}?playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
           title={`${title} on YouTube`}
           loading="lazy"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
           className="block aspect-video min-h-[200px] w-full"
-        />
+        />}
       </div>
     </div>
   );

@@ -20,9 +20,8 @@
   display: none;
 }
 
-@media (min-width: 720px) and (min-height: 500px) {
-  [data-chart-scrolling] .slot .placeholder,
-  .slot[data-keep-floating] .placeholder {
+.slot:where([data-chart-scrolling] .slot:not([data-mobile]), [data-keep-floating]:not([data-mobile]), [data-mobile-floating]) {
+  & .placeholder {
     display: grid;
     place-items: center;
     aspect-ratio: 16 / 9;
@@ -32,18 +31,16 @@
     font-size: 0.875rem;
   }
 
-  [data-chart-scrolling] .slot .player,
-  .slot[data-keep-floating] .player {
+  & .player {
     position: fixed;
     z-index: 30;
     right: max(1rem, env(safe-area-inset-right));
     bottom: calc(5rem + env(safe-area-inset-bottom));
-    width: clamp(20rem, 28vw, 26rem);
+    width: var(--video-width, clamp(20rem, 28vw, 26rem));
     box-shadow: 0 8px 32px rgb(0 0 0 / 32%);
   }
 
-  [data-chart-scrolling] .slot .toggle,
-  .slot[data-keep-floating] .toggle {
+  & .toggle {
     display: flex;
     width: 100%;
     min-height: 40px;
@@ -58,25 +55,21 @@
     cursor: pointer;
   }
 
-  [data-chart-scrolling] .slot .toggle:hover,
-  .slot[data-keep-floating] .toggle:hover {
+  & .toggle:hover {
     background: #303034;
   }
 
-  [data-chart-scrolling] .slot .toggle:focus-visible,
-  .slot[data-keep-floating] .toggle:focus-visible {
+  & .toggle:focus-visible {
     outline: 2px solid #ff83a2;
     outline-offset: -3px;
   }
 
-  [data-chart-scrolling] .slot .player[data-minimized="true"],
-  .slot[data-keep-floating] .player[data-minimized="true"] {
+  & .player[data-minimized="true"] {
     width: max-content;
     border-radius: 999px;
   }
 
-  [data-chart-scrolling] .slot .player[data-minimized="true"] iframe,
-  .slot[data-keep-floating] .player[data-minimized="true"] iframe {
+  & .player[data-minimized="true"] iframe {
     position: absolute;
     visibility: hidden;
   }
@@ -85,6 +78,34 @@
 @media (min-width: 1280px) and (min-height: 500px) {
   [data-chart-scrolling] .slot .player,
   .slot[data-keep-floating] .player {
-    width: 304px;
+    --video-width: 304px;
   }
 }
+
+.slot[data-mobile-floating] .player {
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  --video-width: min(26rem, calc(100vw - 1.5rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100dvh - 5.75rem - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  overflow-y: auto;
+}
+
+.slot[data-mobile-floating] .toggle {
+  min-height: 44px;
+  background: white;
+  color: #18181b;
+}
+
+.slot[data-mobile-floating] .toggle:hover {
+  background: #f4f4f5;
+}
+
+:global(.dark) .slot[data-mobile-floating] .toggle {
+  background: #18181b;
+  color: white;
+}
+
+:global(.dark) .slot[data-mobile-floating] .toggle:hover {
+  background: #303034;
+}
+
