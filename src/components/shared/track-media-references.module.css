@@ -20,7 +20,7 @@
   display: none;
 }
 
-.slot:where([data-chart-scrolling] .slot:not([data-mobile]), [data-keep-floating]:not([data-mobile]), [data-mobile-floating]) {
+.slot:where([data-chart-scrolling] .slot:not([data-mobile]), [data-keep-floating]:not([data-mobile]), [data-pinned]) {
   & .placeholder {
     display: grid;
     place-items: center;
@@ -82,30 +82,32 @@
   }
 }
 
-.slot[data-mobile-floating] .player {
-  right: max(0.75rem, env(safe-area-inset-right));
-  bottom: calc(5.25rem + env(safe-area-inset-bottom));
-  --video-width: min(26rem, calc(100vw - 1.5rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
-  max-height: calc(100dvh - 5.75rem - env(safe-area-inset-bottom) - env(safe-area-inset-top));
-  overflow-y: auto;
+.slot[data-pinned] .player {
+  z-index: 45;
+  inset: env(safe-area-inset-top) 0 auto;
+  margin-inline: auto;
+  --video-width: min(22rem, calc(100vw - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
 }
 
-.slot[data-mobile-floating] .toggle {
+.slot[data-pinned] .player iframe {
+  height: 200px;
+}
+
+.slot[data-pinned] .toggle {
   min-height: 44px;
   background: white;
   color: #18181b;
 }
 
-.slot[data-mobile-floating] .toggle:hover {
+.slot[data-pinned] .toggle:hover {
   background: #f4f4f5;
 }
 
-:global(.dark) .slot[data-mobile-floating] .toggle {
+:global(.dark) .slot[data-pinned] .toggle {
   background: #18181b;
   color: white;
 }
 
-:global(.dark) .slot[data-mobile-floating] .toggle:hover {
+:global(.dark) .slot[data-pinned] .toggle:hover {
   background: #303034;
 }
-

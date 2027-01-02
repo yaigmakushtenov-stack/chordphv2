@@ -7,7 +7,7 @@ import { type ReactNode, useMemo, useRef, useState } from "react";
 import { BackLink } from "@/components/shared/back-link";
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { PianoChordCard } from "@/components/shared/chords/piano-chord-card";
-import { ChartDiagramSelect } from "@/components/shared/chart-playback-toolbar";
+import { ChartDiagramSelect, YouTubePinProvider } from "@/components/shared/chart-playback-toolbar";
 import { ChordPopover } from "@/app/track/_components/chord-popover";
 import { TrackAutoScroll } from "@/app/track/_components/track-auto-scroll";
 import { SongChart, parseSongChartSource } from "@/components/shared/chords/song-chart";
@@ -54,6 +54,7 @@ export function BandTrackChart({ mediaReferences, songNavigation, title, artistN
   }
 
   return (
+    <YouTubePinProvider>
     <section ref={playbackAreaRef} className="min-w-0 flex-1 lg:min-h-0 lg:overflow-y-auto rounded-xl bg-white p-3 pb-40 text-[#111] sm:p-6 sm:pb-40 dark:bg-[#121214] dark:text-[#f5f5f5]">
       <BackLink href={backHref}>{setListTitle}</BackLink>
       <h1 className="mt-5 break-words text-2xl font-black sm:text-3xl">{title}</h1>
@@ -69,5 +70,6 @@ export function BandTrackChart({ mediaReferences, songNavigation, title, artistN
         vocals={vocals} onVocalsChange={setVocals} instrumentOptions={<ChartDiagramSelect value={instrument} onChange={setInstrument} />}
       /> : null}
     </section>
+    </YouTubePinProvider>
   );
 }

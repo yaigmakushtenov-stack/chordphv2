@@ -14,7 +14,7 @@ import { DeleteChordChartDialog } from "@/app/track/_components/delete-chord-cha
 import { ChordCard } from "@/components/shared/chords/chord-card";
 import { TrackAutoScroll } from "@/app/track/_components/track-auto-scroll";
 import { CapoShapeOptions } from "@/app/track/_components/capo-shape-options";
-import { ChartDiagramSelect } from "@/components/shared/chart-playback-toolbar";
+import { ChartDiagramSelect, YouTubePinProvider } from "@/components/shared/chart-playback-toolbar";
 import { ChordPopover } from "@/app/track/_components/chord-popover";
 import { BackButton } from "@/components/shared/back-button";
 import { BackLink } from "@/components/shared/back-link";
@@ -297,6 +297,7 @@ export function AnnotationViewer({
           }}
         />
       ) : null}
+      <YouTubePinProvider>
       {source.trim() ? <TrackAutoScroll songNavigation={songNavigation} key={track.id} chartRef={chartRef} playbackAreaRef={playbackAreaRef}
         fontSize={chartFontSize} minFontSize={MIN_CHART_FONT_SIZE} maxFontSize={MAX_CHART_FONT_SIZE} onFontSizeChange={setChartFontSize}
         accidentals={accidentals} onAccidentalsChange={() => setAccidentals(accidentals === "sharps" ? "flats" : "sharps")}
@@ -577,6 +578,7 @@ export function AnnotationViewer({
           </div>
         )}
       </section>
+      </YouTubePinProvider>
 
       <aside className="grid content-start gap-4 border-t border-[#e4e4e4] p-4 dark:border-[#303034] xl:min-h-0 xl:overscroll-contain xl:overflow-y-auto xl:border-l xl:border-t-0">
         <section className="rounded-2xl border border-[#e4e4e4] bg-white p-5 dark:border-[#303034] dark:bg-[#171719]">

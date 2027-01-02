@@ -1,12 +1,33 @@
 "use client";
 
 import { PlainXIcon, plainXControlClass } from "@/components/shared/plain-x-control";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CHART_FONTS, setChartFont, useChartFont } from "@/components/shared/chords/chart-font";
 import { AutoScrollSpeedControls } from "@/components/shared/auto-scroll-speed-controls";
 import { getChordRootPitch, transposeChord, type AccidentalPreference } from "@/lib/chords/chord-pro";
 import { MUSICAL_KEYS } from "@/lib/music/track-options";
 import styles from "./chart-playback-toolbar.module.css";
+
+export const YouTubePinContext = createContext<{
+  available: boolean;
+  pinned: boolean;
+  register: (element: HTMLDivElement | null) => void;
+  setPinned: (value: boolean) => void;
+} | null>(null);
+
+export function YouTubePinProvider({ children }: { children: ReactNode }) {
+  const [available, setAvailable] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const register = useCallback((element: HTMLDivElement | null) => {
+    setAvailable(Boolean(element));
+    if (!element) setPinned(false);
+  }, []);
+  return (
+    <YouTubePinContext value={{ available, pinned, register, setPinned }}>
+      {children}
+    </YouTubePinContext>
+  );
+}
 
 export function ChartPlaybackDock({ areaRef, dockRef, children }: { areaRef: RefObject<HTMLElement | null>; dockRef?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const [bounds, setBounds] = useState<{ left: number; width: number } | null>(null);
@@ -61,6 +82,7 @@ type ChartPlaybackToolbarProps = {
 };
 
 export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, accidentals, onPlay, onSpeedDown, onSpeedUp, onZoomOut, onZoomIn, onAccidentalsChange, displayKey, transposeControls, keyOptions, viewControls, diagramControls, songNavigation, options, className = "" }: ChartPlaybackToolbarProps) {
+  const youtube = useContext(YouTubePinContext);
   const [panel, setPanel] = useState<"key" | "scroll" | "display" | null>(null);
   const [focusRequest, requestFocus] = useState(0);
   const panelId = useId();
@@ -118,10 +140,20 @@ export function ChartPlaybackToolbar({ isDark, speed, zoom, minZoom, maxZoom, ac
         </div>
         <p className="text-xs opacity-70">Tap the key to choose a key or reset transposition.</p>
         {typeof keyOptions === "function" ? keyOptions(closePanel) : keyOptions}
-      </> : panel === "scroll" ? <div className={styles.scrollControls}>
+      </> : panel === "scroll" ? <>
+      <div className={styles.scrollControls}>
         <button type="button" aria-label={speed > 0 ? "Pause auto-scroll" : "Start auto-scroll"} title={speed > 0 ? "Pause auto-scroll" : "Start auto-scroll"} onClick={onPlay} className={`${panelButton} ${styles.primary} ${styles.scrollToggle}`}><ScrollPlaybackIcon playing={speed > 0} /></button>
         <AutoScrollSpeedControls compact speed={speed} isDark={isDark} onDecrease={onSpeedDown} onIncrease={onSpeedUp} />
-      </div> : <>
+      </div>
+      {youtube?.available && (
+        <button type="button" className={panelButton} onClick={() => {
+          youtube.setPinned(!youtube.pinned);
+          closePanel();
+        }}>
+          {youtube.pinned ? "Return YouTube to links" : "Pin YouTube at top"}
+        </button>
+      )}
+      </> : <>
         <div role="group" aria-label="Chart font size controls" className={`${styles.group} w-fit`}>
           <button type="button" aria-label="Decrease chart font size" disabled={zoom <= minZoom} onClick={onZoomOut} className={`${control} w-11 disabled:opacity-40`}><ZoomIcon /></button>
           <span className="min-w-14 text-center text-xs font-bold tabular-nums">{Math.round(zoom * 100)}%</span>
